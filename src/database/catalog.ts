@@ -23,6 +23,7 @@ function bounded<T>(rows: T[], limit: number) {
   return { records, more: records.length < rows.length };
 }
 const originSchema = storedRecordSchema.pick({ turnId: true, timestamp: true, createdAt: true });
+const taskIndexFields = 'taskId, summarized, `new`';
 const taskIndexSchema = projectedTaskSchema.pick({taskId:true,summarized:true,new:true}).required();
 type TaskIndex = Pick<TaskSummary,'taskId'|'summarized'|'new'>;
 
@@ -80,7 +81,7 @@ export function createCatalog(db: Database) {
     const index: {taskId:string;timeRange:ReturnType<typeof taskTimeRange>}[]=[];
     let cursor:string|undefined;
     while(true) {
-      const rows=await db.rows('SELECT taskId, summarized, `new` FROM task_summary' +
+      const rows=await db.rows('SELECT ' + taskIndexFields + ' FROM task_summary' +
         (cursor?' WHERE taskId > $cursorAfter':'')+' ORDER BY taskId ASC LIMIT 20;',
         cursor?{cursorAfter:cursor}:{});
       const refs=rows.map(row=>taskIndexSchema.parse(row));
@@ -177,11 +178,11 @@ export function createCatalog(db: Database) {
 
   /** @summary Resolve matching Tasks once for the selected range, retaining their source IDs for day mapping. */
   async function tasksForTurns(turnIds: string[]) {
-    const tasks = new Map<string, TaskSummary>();
+    const tasks = new Map<string, TaskIndex>();
     for (const ids of batches(turnIds, 100)) {
-      const rows = await db.rows('SELECT ' + taskFields + ' FROM task_summary WHERE summarized CONTAINSANY $ids OR `new` CONTAINSANY $ids;', { ids });
+      const rows = await db.rows('SELECT ' + taskIndexFields + ' FROM task_summary WHERE summarized CONTAINSANY $ids OR `new` CONTAINSANY $ids;', { ids });
       for (const row of rows) {
-        const task = taskSummarySchema.parse(row);
+        const task = taskIndexSchema.parse(row);
         tasks.set(task.taskId, task);
       }
     }

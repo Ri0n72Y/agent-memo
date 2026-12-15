@@ -12,8 +12,13 @@ function key(instant: number, format: Intl.DateTimeFormat): string {
   const part = (type: string) => parts.find(p => p.type === type)!.value;
   return part('year').padStart(4, '0') + '-' + part('month') + '-' + part('day');
 }
+/** Bind the formatter to one service instance, independent of corpus size. */
+export function createDayKey(zone: string) {
+  const format = formatter(zone);
+  return (instant: number) => key(instant, format);
+}
 export function dayKey(instant: number, zone: string): string {
-  return key(instant, formatter(zone));
+  return createDayKey(zone)(instant);
 }
 export function shiftDay(day: string, delta: number): string {
   const date = new Date(day + 'T00:00:00.000Z');

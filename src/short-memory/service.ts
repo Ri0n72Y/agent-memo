@@ -6,7 +6,7 @@ import type { DebugLog } from '../debug.ts';
 import { eventTime } from '../tsp/time.ts';
 import { getShortMemorySchema, diarySchema } from './protocol.ts';
 import type { GetShortMemory, Diary } from './protocol.ts';
-import { dayKey, dayStart, shiftDay, selectedDays } from './dates.ts';
+import { createDayKey, dayStart, shiftDay, selectedDays } from './dates.ts';
 import { renderShortMemory } from './render.ts';
 import type { DayMemory } from './render.ts';
 
@@ -14,16 +14,16 @@ type Serialize = <T>(work: () => Promise<T>) => Promise<T>;
 const maxBytes = 4 * 1024 * 1024;
 
 export function createShortMemory(db: Database, catalog: Catalog, serialize: Serialize, zone = 'Asia/Shanghai', log:DebugLog=debug) {
-  dayKey(Date.now(), zone);
+  const dateOf = createDayKey(zone);
   async function get(input: GetShortMemory) {
     const parsed = getShortMemorySchema.safeParse(input);
     if (!parsed.success) throw new FileError(400, 'Invalid Short Memory read arguments.');
-    const query = parsed.data, today = dayKey(Date.now(), zone), selected = selectedDays(query, today);
+    const query = parsed.data, today = dateOf(Date.now()), selected = selectedDays(query, today);
     // Read-only recovery does not hold the global mutation queue. Results are a
     // live view: concurrent source edits may be reflected by the next read.
     const diaries = new Map((await catalog.diariesForDates(selected.filter(d=>!d.raw).map(d=>d.date))).map(d=>[d.date,d]));
     const origins = await catalog.rangeOrigins(dayStart(selected[0].date,zone),dayStart(shiftDay(selected.at(-1)!.date,1),zone));
-    const sourceDays = new Map(origins.map(o=>[o.turnId,dayKey(Date.parse(o.eventTime),zone)]));
+    const sourceDays = new Map(origins.map(o=>[o.turnId,dateOf(Date.parse(o.eventTime))]));
     const rawDates = new Set(selected.filter(d=>d.raw || !diaries.has(d.date)).map(d=>d.date));
     const records = await catalog.turnsByIds(origins.filter(o=>rawDates.has(sourceDays.get(o.turnId)!)).map(o=>o.turnId));
     const days: DayMemory[] = selected.map(({date})=>{
@@ -32,7 +32,7 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
     });
     const byDay = new Map(days.map(day=>[day.date,day]));
     for(const record of records) {
-      const day=byDay.get(dayKey(Date.parse(eventTime(record)),zone));
+      const day=byDay.get(dateOf(Date.parse(eventTime(record))));
       if(day?.kind==='raw') day.records.push(record);
     }
     for(const task of await catalog.tasksForTurns(origins.map(o=>o.turnId))) {
