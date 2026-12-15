@@ -8,7 +8,7 @@ publish_artifacts() (
   if [[ $# -gt 1 || ! "$mode" =~ ^(all|--backend-only|--client-only)$ ]]; then
     echo "Invalid publication mode" >&2; exit 2
   fi
-  runtime=$(realpath -m ../../../memory)
+  runtime=$(realpath -m ../memory)
   repo=$(git rev-parse --show-toplevel)
   if [[ "$runtime" == "$repo" || "$runtime" == "$repo/"* ]]; then
     echo "Runtime directory must be outside the checkout." >&2; exit 1

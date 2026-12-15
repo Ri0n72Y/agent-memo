@@ -6,19 +6,19 @@ services:
       MEMORY_LIVE: "1"
     volumes:
       - type: bind
-        source: ../../../memory/host
+        source: ../memory/host
         target: /app/dist/host
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ../../../memory/prompts
+        source: ../memory/prompts
         target: /app/prompts
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ../../../memory/admin
+        source: ../memory/admin
         target: /app/dist/admin
         read_only: true
         bind:

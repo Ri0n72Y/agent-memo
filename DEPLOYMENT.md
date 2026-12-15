@@ -8,7 +8,7 @@ Amadeus Memory is an independent Compose project; DSH, ASR/TTS and model service
 
 Suggested paths (substitute the actual mounted disks; no host path is hard-coded into Compose):
 
-- SSD: repository checkout such as `/srv/amadeus/agent-identity`; Docker-managed `amadeus-memory_memory-data` volume on the SSD. Keep the existing named volume and SurrealKV engine.
+- SSD: repository checkout such as `/srv/amadeus/agent-memo`; Docker-managed `amadeus-memory_memory-data` volume on the SSD. Keep the existing named volume and SurrealKV engine.
 - HDD: mounted filesystem such as `/mnt/storage`, with `backups/amadeus-memory/` for exports and offline legacy copies. Models, audio and other archives belong outside Memory.
 - Check the real mount/device, available capacity, Docker data root and volume mountpoint; do not move Docker's data root or the live SurrealKV directory as part of application deployment. If Docker's data root is on the HDD, verify the database's actual location and plan a separate export/restore relocation before claiming it is on SSD. For newer Docker installations, containerd image storage can have a separate path.
 
@@ -57,7 +57,7 @@ This validates the actual container image, SurrealDB integration, HTTP API and p
 
 - Stop the old service and take a private copy of the actual FS_ROOT and existing connector.env. Retain both until the new service passes acceptance. Do not run both writers against the same memory corpus. Source files must already have canonical turnId and nullable source/timestamp (the previous running version migrates legacy files). Historical project labels are accepted only at the import boundary and discarded; retain the original backup. Old files without system times are normalized deterministically using the ID allocation time for createdAt and null for unknown updatedAt; imports retain existing historical overrides and IDs. Do not fabricate missing IDs.
 - Copy compose.env.example to .env (ignored; on Linux run `chmod 600 .env`). Reuse LOCAL_API_KEY, set SURREAL_USER and a strong independent SURREAL_PASS. Keep credentials private and restrict Docker host access.
-- Run commands in tools/amadeus-memory. Docker Compose v2 is required. Build first and inspect configuration without printing secrets to shared logs.
+- Run commands at the repository root. Docker Compose v2 is required. Build first and inspect configuration without printing secrets to shared logs.
 
 ```sh
 docker compose -p amadeus-memory config --quiet
@@ -115,7 +115,7 @@ RequiresMountsFor=/mnt/storage
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash /srv/amadeus/agent-identity/tools/amadeus-memory/ops/backup.sh /mnt/storage
+ExecStart=/bin/bash /srv/amadeus/agent-memo/ops/backup.sh /mnt/storage
 ```
 
 ```ini
