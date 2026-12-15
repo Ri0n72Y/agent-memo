@@ -12,9 +12,9 @@ import { TaskDialog, TspDialog, DraftStorageNotice } from './detail.tsx';
 import { useMemoryStore } from './store.ts';
 import './styles.css';
 
-const memoryPages = ['/', '/task', '/tsp'] as const;
+const memoryPages = ['/', '/notebook', '/task', '/tsp'] as const;
 
-/** @summary Route pages and mount exactly one reusable detail dialog in the shared workspace. */
+/** @summary Route pages and render exactly one reusable detail dialog in the shared workspace. */
 function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context['amadeusClient'] }) {
   const { pathname, search } = useLocation();
   const page: Page = debugOnly ? '/debug' : Object.hasOwn(pages, pathname) ? pathname as Page : '/';
@@ -23,7 +23,7 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
   const open = useMemoryStore(s => s.openDetail);
   const reload = useMemoryStore(s => s.refreshMemory);
   const notice=useStore(client.view,s=>s.notice);
-  const outlet=(path:Page)=><PageOutlet path={path} client={client} onOpen={open} refresh={refresh}/>;
+  const outlet=(path:Page)=><PageOutlet path={path} client={client} store={useMemoryStore} onOpen={open} refresh={refresh}/>;
   return <MemoryView page={page} debugOnly={debugOnly} onRefresh={reload}>
     {!debugOnly && !detail && <DraftStorageNotice />}
     {notice && <Alert>{notice}</Alert>}
@@ -34,6 +34,7 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
       </> : <>
         <Route path="/" element={outlet('/')} />
         <Route path="/short" element={<Navigate replace to={'/' + search} />} />
+        <Route path="/notebook" element={outlet('/notebook')} />
         <Route path="/task" element={outlet('/task')} />
         <Route path="/tsp" element={outlet('/tsp')} />
         <Route path="/debug" element={outlet('/debug')} />

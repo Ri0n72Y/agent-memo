@@ -18,6 +18,7 @@ declare module '@deepseek-ai/cordis' {
     amadeusWriter:WriteState;
     amadeusTsp:TspService;
     amadeusTasks:TaskSummaryService;
+    amadeusNotebook:import('../plugins/notebook/service.ts').Notebook;
     amadeusCatalog:Catalog;
     amadeusShort:ShortMemoryService;
     amadeusApi:HttpHandler;

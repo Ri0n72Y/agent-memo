@@ -8,6 +8,13 @@ export async function initializeDatabase(db: Database) {
     DEFINE TABLE IF NOT EXISTS tsp SCHEMALESS;
     DEFINE TABLE IF NOT EXISTS task_summary SCHEMALESS;
     -- Retired short_memory table is deliberately left untouched on existing installations.
+    DEFINE TABLE IF NOT EXISTS project SCHEMALESS;
+    DEFINE TABLE IF NOT EXISTS requirement SCHEMALESS;
+    DEFINE TABLE IF NOT EXISTS requirement_revision SCHEMALESS;
+    DEFINE TABLE IF NOT EXISTS notebook_link SCHEMALESS;
+    DEFINE INDEX IF NOT EXISTS revision_note ON TABLE requirement_revision FIELDS requirementId, revisedAt;
+    DEFINE INDEX IF NOT EXISTS link_source ON TABLE notebook_link FIELDS sourceKind, sourceId;
+    DEFINE INDEX IF NOT EXISTS link_target ON TABLE notebook_link FIELDS targetKind, targetId;
     DEFINE TABLE IF NOT EXISTS diary SCHEMALESS;
     DEFINE INDEX IF NOT EXISTS task_identity ON TABLE task_summary FIELDS taskId UNIQUE;
     DEFINE INDEX IF NOT EXISTS tsp_session_turn ON TABLE tsp FIELDS sessionId, turn UNIQUE;

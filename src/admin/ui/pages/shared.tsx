@@ -5,7 +5,7 @@ import { Alert, IconButton, Empty, Select, Skeleton } from '../components.tsx';
 import type { OpenRecord } from '../records.tsx';
 import type { SortOrder } from '../../../short-memory/protocol.ts';
 
-export type PageProps = { onOpen: OpenRecord; refresh: number };
+export type PageProps = { store: typeof import('../store.ts').useMemoryStore; onOpen: OpenRecord; refresh: number };
 type Cursor = string | null;
 export const readOrder=(value:string|null):SortOrder=>value==='asc'?'asc':'desc';
 

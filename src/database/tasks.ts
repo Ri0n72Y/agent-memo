@@ -33,7 +33,7 @@ export function createTasks(db:Database,state:WriteState,debug:DebugLog):TaskSum
         }
         const bytes=checkSize(record);
         await validateTurnRefs(db, taskRefs(record));
-        await db.query('UPSERT type::record("task_summary", $id) CONTENT $data RETURN NONE;', { id: taskId, data: record });
+        await db.query('UPSERT type::record("task_summary", $id) MERGE $data RETURN NONE;', { id: taskId, data: record });
         log('task.write.complete', { taskId, bytes, summarized: record.summarized.length, new: record.new.length });
         return taskId;
       });
