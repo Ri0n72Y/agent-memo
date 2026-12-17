@@ -6,7 +6,13 @@ import type { GetTaskSummary, TaskRead, SetTaskSummary } from '../../task-summar
 import type { GetShortMemory, ListTurns, ListTasks } from '../../short-memory/protocol.ts';
 
 type Result<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
+type Notebook = import('../../plugins/notebook/service.ts').Notebook;
 type Routes = {
+  '/notebook/search': [Parameters<Notebook['search']>[0], Result<Notebook['search']>];
+  '/notebook/read': [Parameters<Notebook['read']>[0], Result<Notebook['read']>];
+  '/notebook/history': [Parameters<Notebook['history']>[0], Result<Notebook['history']>];
+  '/notebook/save': [Parameters<Notebook['save']>[0], Result<Notebook['save']>];
+  '/notebook/link': [Parameters<Notebook['link']>[0], Result<Notebook['link']>];
   '/memory/tsp/list': [Partial<ListTurns>, Result<Catalog['listTurns']>];
   '/memory/tsp/filters': [Record<string,never>, Result<Catalog['turnFilters']>];
   '/tsp/get': [{ turnId: string }, { records: StoredTurn[] }];

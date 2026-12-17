@@ -11,6 +11,7 @@ import { listTasksSchema, listTurnsSchema } from '../short-memory/protocol.ts';
 import type { ListTasks, ListTurns, SortOrder } from '../short-memory/protocol.ts';
 import { diarySchema } from '../short-memory/protocol.ts';
 
+const listedTask = taskSummarySchema.safeExtend({ title:storedRecordSchema.shape.summary.optional() });
 const maxBytes = 4 * 1024 * 1024;
 function bounded<T>(rows: T[], limit: number) {
   const records: T[] = [];
@@ -70,10 +71,10 @@ export function createCatalog(db: Database) {
     if (!parsed.success) throw new FileError(400, 'Invalid Task list arguments.');
     const q = parsed.data;
     if(q.order) return tasksByTime(q.order,q.limit,q.afterTaskId);
-    const rows = await db.rows('SELECT ' + taskFields + ' FROM task_summary' +
+    const rows = await db.rows('SELECT ' + taskFields + ', title FROM task_summary' +
       (q.afterTaskId ? ' WHERE taskId > $cursorAfter' : '') + ' ORDER BY taskId ASC LIMIT $count;',
       { ...(q.afterTaskId ? { cursorAfter: q.afterTaskId } : {}), count: q.limit + 1 });
-    const { records, more } = bounded(rows.map(row => taskSummarySchema.parse(row)), q.limit);
+    const { records, more } = bounded(rows.map(row => listedTask.parse(row)), q.limit);
     return { records: await withTimeRanges(records), nextAfterTaskId: more ? records.at(-1)!.taskId : null };
   }
   /** @summary Sort the derived Task time index before loading the selected page of summaries. */
@@ -95,8 +96,8 @@ export function createCatalog(db: Database) {
     if(after && !offset) throw new FileError(400,'Task cursor no longer exists; reset pagination.');
     const page=index.slice(offset,offset+limit+1);
     if(!page.length) return {records:[],nextAfterTaskId:null};
-    const rows=await db.rows('SELECT '+taskFields+' FROM task_summary WHERE taskId IN $ids;', {ids:page.map(t=>t.taskId)});
-    const byId=new Map(rows.map(row=>{const task=taskSummarySchema.parse(row);return [task.taskId,task] as const;}));
+    const rows=await db.rows('SELECT '+taskFields + ', title FROM task_summary WHERE taskId IN $ids;', {ids:page.map(t=>t.taskId)});
+    const byId=new Map(rows.map(row=>{const task=listedTask.parse(row);return [task.taskId,task] as const;}));
     const {records,more}=bounded(page.map(({taskId,timeRange})=>{
       const task=byId.get(taskId);
       if(!task) throw new FileError(409,'Task list changed; reload the page.');

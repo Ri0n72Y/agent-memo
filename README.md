@@ -6,6 +6,7 @@ Start at the repository root with `pnpm install --frozen-lockfile` and `pnpm che
 
 For an existing deployment, keep the same parent directory for the new checkout so `../memory` resolves to the existing release directory. Verify absolute mounts and the Compose volume before switching. Preserve the private .env outside version control. Stop the old application writer before starting its replacement. No data import is required for this repository move.
 
+- [NOTEBOOK.md](NOTEBOOK.md): Project and Requirement notes, Task titles and reference semantics. Open Notebook in the authenticated console to search, edit and link notes. Publish the matching client and host together and restart the service for the new plugin and database initialization.
 - [RECOVERY.md](RECOVERY.md): resume work and verify existing records without writing.
 - [DEPLOYMENT.md](DEPLOYMENT.md): Docker Compose, migration from old JSON, restart, backup and cutover.
 - [LIVE-RUNTIME.md](LIVE-RUNTIME.md): Cordis composition, explicit live updates and immutable release boundaries.

@@ -11,7 +11,7 @@
     "start": "node dist/node/src/start.js",
     "check": "pnpm typecheck && pnpm test",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build:node && node --test dist/node/tests/unit/short-memory.test.js dist/node/tests/unit/task-summary.test.js dist/node/tests/unit/tsp.test.js",
+    "test": "pnpm build:node && node --test dist/node/tests/unit/notebook.test.js dist/node/tests/unit/short-memory.test.js dist/node/tests/unit/task-summary.test.js dist/node/tests/unit/tsp.test.js",
     "migrate": "node dist/node/src/database/migrate.js",
     "build:admin": "bash ops/build-admin.sh",
     "watch:admin": "tsdown --watch --config-loader native",

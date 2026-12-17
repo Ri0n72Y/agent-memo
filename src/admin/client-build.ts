@@ -1,6 +1,7 @@
 /** Public artifact contract; never contains host configuration, credentials or memory. */
 export const pages = {
   '/': { title:'Short Memory', description:'近期记忆 · 按日读取日记和原始经历。', entry:'../../plugins/short-memory/client/index.ts', id:'short' },
+  '/notebook': { title:'Notebook', description:'工程与需求 · 检索笔记、追溯修订和关联劳动。', entry:'../../plugins/notebook/client/index.ts', id:'notebook' },
   '/task': { title:'Task List', description:'任务级劳动摘要 · 查看、编辑与追溯。', entry:'../../plugins/task/client/index.ts', id:'task' },
   '/tsp': { title:'TSP List', description:'原子经历 · 筛选、分页、查看与编辑。', entry:'../../plugins/tsp/client/index.ts', id:'tsp' },
   '/debug': { title:'DEBUG Terminal', description:'Local diagnostics · Read-only · Recent server events.', entry:'../../plugins/diagnostics/client/index.ts', id:'debug' },

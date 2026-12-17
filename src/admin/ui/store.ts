@@ -18,7 +18,11 @@ export const isTaskEditMode = (mode:TaskMode) => mode==='recent' || mode==='refs
 type TaskFields = Omit<TaskRead,'newRecords'|'summarizedRecords'>;
 export type TspDraft = { summary: string; needsRead: boolean; timestamp?: string };
 export type TaskDraft = TspDraft & { covered: string[] };
+export type NoteDraft = { title:string; content:string; summary:string; reason:string; updatedAt:string; previous:string|null };
 type MemoryState = {
+  noteDrafts: Record<string,NoteDraft>;
+  draftNote: (key:string,value:NoteDraft|null)=>void;
+  writeNote: <T>(work:()=>Promise<T>)=>Promise<T>;
   detail: MemoryRef | null;
   mode: TaskMode;
   task: TaskFields | null;
@@ -75,6 +79,19 @@ export function taskView(task: TaskFields, turns: Record<string,StoredTurn>, mod
 export const useMemoryStore = create<MemoryState>()(
   persist(immer((set,get) => ({
     detail:null, mode:'recent', task:null, turns:{}, sourceId:null,
+    noteDrafts:{},
+    draftNote(key,value) {
+      set(s=>{ if(value) s.noteDrafts[key]=value; else delete s.noteDrafts[key]; });
+    },
+    async writeNote(work) {
+      if(get().pending) throw new Error('请等待当前操作结束。');
+      set(s=>{s.pending=true;});
+      try {
+        const result=await work();
+        set(s=>{s.refresh++;});
+        return result;
+      } finally { set(s=>{s.pending=false;}); }
+    },
     taskDrafts:{}, tspDrafts:{}, pending:false,
     readError:'', sourceError:'', taskError:'', tspError:'', refresh:0,
     openDetail(ref) {
@@ -250,6 +267,6 @@ export const useMemoryStore = create<MemoryState>()(
   })), {
     name:'amadeus-memory-drafts',
     storage:createJSONStorage(()=>draftStorage),
-    partialize: s => ({taskDrafts:s.taskDrafts,tspDrafts:s.tspDrafts}),
+    partialize: s => ({noteDrafts:s.noteDrafts,taskDrafts:s.taskDrafts,tspDrafts:s.tspDrafts}),
   })
 );
