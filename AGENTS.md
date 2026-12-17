@@ -8,6 +8,8 @@ Expose domain-level operations, not generic file/command APIs. TSP accepts calle
 
 ## Engineering
 
+- For routine maintenance in live mode, prefer hot reload and publish only the affected components. Use `bash ops/reload.sh --client-only` for UI changes, `bash ops/reload.sh --backend-only` for reloadable Host plugins and prompts, and `bash ops/reload.sh` when both change. Append `-f compose.lan.yaml` only if the deployment uses it. Follow [LIVE-RUNTIME.md](LIVE-RUNTIME.md) for verification. For Host updates, confirm the result in the logs after SIGHUP.
+- If a preflight check fails, stop and identify the cause. A protected Host hash change requires a planned restart and full publication. Rebuild the image when dependencies, lockfile, workspace configuration, launcher or image runtime change. When giving deployment commands, state what changed, which update method applies and whether a restart is required.
 - Investigate upstream documentation and existing implementations before introducing unfamiliar infrastructure. In particular, consult the open-source DeepSeek Harness (DSH) implementation when changing Cordis, build, logging, HMR or host architecture; follow upstream conventions without copying unrelated DSH complexity. Prefer proven solutions; do not add dependencies just to wrap simple operations.
 - Use functions and explicit data flow. Keep deterministic parsing, validation and transformation pure where practical; isolate network, database and process effects. Give mutable state a single owner. Decompose by responsibility, not speculative abstractions.
 - Repair the responsible boundary rather than compensating elsewhere. Preserve existing behavior and contracts unless changes are required.
