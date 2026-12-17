@@ -9,7 +9,7 @@ export const inject=["amadeusConfig","amadeusAuth","amadeusTsp","amadeusTasks","
 /** @summary Publish the independently authenticated Dashboard handler. */
 export async function apply(ctx:Context) {
   const app=await createAdminApp(ctx.amadeusConfig.adminPort,ctx.amadeusAuth,{
-    tsp:ctx.amadeusTsp,tasks:ctx.amadeusTasks,short:ctx.amadeusShort,catalog:ctx.amadeusCatalog,notebook:ctx.amadeusNotebook,
+    zone:ctx.amadeusConfig.memoryTimeZone,tsp:ctx.amadeusTsp,tasks:ctx.amadeusTasks,short:ctx.amadeusShort,catalog:ctx.amadeusCatalog,notebook:ctx.amadeusNotebook,
   },createDiagnostics(ctx));
   ctx.provide('amadeusAdmin',{fetch:(request:Request)=>app.fetch(request)});
 }

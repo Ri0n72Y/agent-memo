@@ -4,7 +4,7 @@ import { immer } from 'zustand/middleware/immer';
 import type { MemoryRef } from '../../short-memory/protocol.ts';
 import type { StoredTurn } from '../../tsp/protocol.ts';
 import type { GetTaskSummary, TaskRead } from '../../task-summary/protocol.ts';
-import { post, rejectedWrite } from './api.ts';
+import { HttpError, post, rejectedWrite } from './api.ts';
 import { draftStorage } from './draft-storage.ts';
 
 export const taskProjections = {
@@ -17,7 +17,7 @@ export type TaskMode = keyof typeof taskProjections;
 export const isTaskEditMode = (mode:TaskMode) => mode==='recent' || mode==='refs';
 type TaskFields = Omit<TaskRead,'newRecords'|'summarizedRecords'>;
 export type TspDraft = { summary: string; needsRead: boolean; timestamp?: string };
-export type TaskDraft = TspDraft & { covered: string[] };
+export type TaskDraft = TspDraft & { covered:string[]; title:string; base?:{title:string|null;summary:string|null;summarized:string[]} };
 export type NoteDraft = { title:string; content:string; summary:string; reason:string; updatedAt:string; previous:string|null };
 type MemoryState = {
   noteDrafts: Record<string,NoteDraft>;
@@ -43,7 +43,8 @@ type MemoryState = {
   changeMode: (mode:TaskMode)=>void;
   selectSource: (id:string)=>void;
   readSource: ()=>Promise<void>;
-  editTask: ()=>void;
+  editTask: (title:string|null)=>void;
+  setTaskTitle: (title:string)=>void;
   setTaskSummary: (summary:string)=>void;
   toggleCoverage: (id:string,checked:boolean)=>void;
   cancelTask: ()=>void;
@@ -170,10 +171,21 @@ export const useMemoryStore = create<MemoryState>()(
       } catch(error) { set(s => { s.sourceError=message(error); }); }
       finally { set(s => { s.pending=false; }); }
     },
-    editTask() {
+    setTaskTitle(title) {
+      set(s=>{if(s.task && !s.pending && s.taskDrafts[s.task.taskId]) s.taskDrafts[s.task.taskId].title=title;});
+    },
+    editTask(title) {
       const s=get(),task=s.task;
       if(s.pending || !isTaskEditMode(s.mode) || !task || task.summary===undefined || !task.summarized || !task.new) return;
-      set(d => { d.taskDrafts[task.taskId] ??= {summary:task.summary ?? '',covered:[],needsRead:false}; d.taskError=''; });
+      const base={title,summary:task.summary,summarized:[...task.summarized]};
+      set(d=>{
+        const key='task:'+task.taskId;
+        const saved=d.noteDrafts[key];
+        d.taskDrafts[task.taskId]={summary:task.summary??'',title:saved?.title??title??'',covered:[],needsRead:false,
+          base:saved?{...base,title:saved.previous}:base};
+        delete d.noteDrafts[key];
+        d.taskError='';
+      });
     },
     setTaskSummary(summary) {
       const s=get(),id=s.task?.taskId;
@@ -200,18 +212,25 @@ export const useMemoryStore = create<MemoryState>()(
       if(s.pending || s.readError || !task?.summarized || !task.new || (s.sourceId && s.tspDrafts[s.sourceId])) return;
       const draft=s.taskDrafts[task.taskId];
       if(!draft || draft.needsRead) return;
+      const base=draft.base;
+      if(!base){set(d=>{d.taskError='旧草稿缺少原版本，请复制草稿后取消编辑并重新读取。';});return;}
+      const title=draft.title.trim();
+      const rename=title!==(base.title??'');
+      if(rename && !title){set(d=>{d.taskError='标题不能为空。';});return;}
       const covered=draft.covered.filter(id=>task.new!.includes(id));
       const summarized=[...task.summarized,...covered],summary=draft.summary.trim();
-      if(!summary || !summarized.length) { set(d => { d.taskError='请输入摘要并选择实际覆盖的经历。'; }); return; }
+      const titleOnly=rename && !covered.length && draft.summary===(base.summary??'');
+      if(!titleOnly && (!summary || !summarized.length)) { set(d => { d.taskError='请输入摘要并选择实际覆盖的经历。'; }); return; }
       set(d => { d.pending=true; d.taskError=''; d.taskDrafts[task.taskId].needsRead=true; });
       try {
-        await post('/task/set',{taskId:task.taskId,summary,summarized});
+        if(titleOnly) await post('/notebook/save',{kind:'task',id:task.taskId,title,previous:base.title});
+        else await post('/task/set',{taskId:task.taskId,summary,summarized,previous:{...base,...(rename?{nextTitle:title}:{})}});
         set(d => { delete d.taskDrafts[task.taskId]; d.detail=null; d.task=null; d.turns={}; d.sourceId=null; d.refresh++; });
       } catch(error) {
         set(d => {
-          const rejected=rejectedWrite(error);
+          const rejected=rejectedWrite(error) || (error instanceof HttpError && error.status===409);
           d.taskDrafts[task.taskId].needsRead=!rejected;
-          d.taskError=(rejected ? '保存被拒绝：' : '保存未确认：')+message(error);
+          d.taskError=(error instanceof HttpError && error.status===409?'记录已更改，请复制草稿后取消编辑并重新打开。':rejected ? '保存被拒绝：' : '保存未确认：')+message(error);
         });
       } finally { set(d => { d.pending=false; }); }
     },

@@ -21,6 +21,8 @@ export const taskSummarySchema = fields.refine(validTask, invalidTask);
 // compression declares the full coverage of the new summary, not a stale new list.
 export const replaceTaskSummarySchema = fields.extend({ taskId: taskId.optional() }).refine(validTask, invalidTask);
 export const compressTaskSummarySchema = z.object({
+  previous:z.strictObject({summary:text.nullable(), title:z.string().nullable(), summarized:z.array(turnIdSchema),
+    nextTitle:z.string().trim().min(1).max(120).optional()}).optional(),
   taskId, summary: text, summarized: z.array(turnIdSchema).min(1)
     .refine(ids=>new Set(ids).size===ids.length,'Expected distinct covered Turn IDs.'),
 }).strict();

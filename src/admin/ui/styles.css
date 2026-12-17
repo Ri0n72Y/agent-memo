@@ -119,3 +119,5 @@ article[role=button]:focus-visible { outline:2px solid var(--ring); }
 .range-panel .rdp-root { --rdp-accent-color:var(--primary); --rdp-accent-background-color:var(--accent); --rdp-day-width:36px; --rdp-day-height:36px; --rdp-day_button-width:35px; --rdp-day_button-height:35px; }
 .range-panel .rdp-selected { color:var(--foreground); }
 .filter-fields [data-slot=field].range-field { width:auto; }
+
+.reference-row[role=button]{cursor:pointer;}

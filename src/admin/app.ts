@@ -27,7 +27,7 @@ import { createNotebookRoutes } from '../plugins/notebook/routes.ts';
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-type MemoryPanel = { tsp: TspService; tasks: TaskSummaryService; short: ShortMemoryService; catalog: Catalog; notebook: Notebook };
+type MemoryPanel = { zone?:string; tsp: TspService; tasks: TaskSummaryService; short: ShortMemoryService; catalog: Catalog; notebook: Notebook };
 
 // The admin app has its own listener, never mounted in the MCP API app.
 export async function createAdminApp(port: number, auth: AdminAuth, memory?: MemoryPanel, diagnostics:Diagnostics={debug,getDebugLogs}) {
@@ -77,7 +77,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
       const initial=encodeURIComponent(JSON.stringify(build));
       const page=html.replace('<head>','<head>\n<script type="importmap">'+map+'</script>')
         .replace('<div id="root"></div>','<div id="root" data-client-build="'+initial+'"></div>');
-      return c.html(memory ? page : page.replace('<body>', '<body data-debug-only="true">'));
+      return c.html(memory ? page.replace('<body>', '<body data-zone="'+encodeURIComponent(memory.zone ?? 'UTC')+'">') : page.replace('<body>', '<body data-debug-only="true">'));
     });
   }
   app.get('/assets/:name', async (c, next) => {

@@ -17,19 +17,15 @@ export function DateRangeField({from,to,onApply,placeholder}:{from:string;to:str
   const id=useId();
   const panel=useRef<HTMLDivElement>(null);
   const [range,setRange]=useState<DateRange>();
-  const [picking,setPicking]=useState(false);
+
   function apply(a:string,b:string){panel.current?.hidePopover();onApply(a,b);}
   return <div>
     <Button variant="outline" popoverTarget={id} onClick={()=>{
-      setRange({from:parse(from),to:parse(to)});setPicking(false);
+      setRange({from:parse(from),to:parse(to)});
     }}>{from||to?[from||'…',to].filter(Boolean).join(' — '):placeholder}</Button>
     <div ref={panel} popover="auto" id={id} className="range-panel">
       <DayPicker mode="range" locale={zhCN} defaultMonth={parse(from)} selected={range}
-        onDayClick={day=>{
-          if(!picking || !range?.from){setRange({from:day});setPicking(true);return;}
-          setRange(day<range.from?{from:day,to:range.from}:{from:range.from,to:day});
-          setPicking(false);
-        }}/>
+        min={1} resetOnSelect onSelect={setRange}/>
       <div className="actions">
         <span>{range?.from?stamp(range.from):'选择日期'}{range?.to?' — '+stamp(range.to):''}</span>
         <IconButton icon="clear" label="清除日期" onClick={()=>apply('','')}/>
