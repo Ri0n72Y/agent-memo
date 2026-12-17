@@ -1,3 +1,4 @@
+import { DeleteNote } from './delete.tsx';
 import { NoteCard } from './records.tsx';
 import { useCallback, useState } from 'react';
 import type { Kind, Item, Detail, Target, Save, Link } from '../../plugins/notebook/protocol.ts';
@@ -58,6 +59,7 @@ export function Note({kind,id,store,edit}:Target & {store:Store;edit?:(title:str
     {kind==='task' ? edit?.(record.title) : <Editor {...props} kind={kind} record={record}/>}
     <Relations {...props} links={links}/>
     {kind==='requirement' && <History id={id}/>}
+    {kind!=='task' && <DeleteNote key={id} store={store} kind={kind} id={id}/>}
   </div>}</ReadResult>;
 }
 

@@ -15,6 +15,7 @@ export async function initializeDatabase(db: Database) {
     DEFINE INDEX IF NOT EXISTS revision_note ON TABLE requirement_revision FIELDS requirementId, revisedAt;
     DEFINE INDEX IF NOT EXISTS link_source ON TABLE notebook_link FIELDS sourceKind, sourceId;
     DEFINE INDEX IF NOT EXISTS link_target ON TABLE notebook_link FIELDS targetKind, targetId;
+    DEFINE TABLE IF NOT EXISTS memo_sequence SCHEMALESS;
     DEFINE TABLE IF NOT EXISTS diary SCHEMALESS;
     DEFINE INDEX IF NOT EXISTS task_identity ON TABLE task_summary FIELDS taskId UNIQUE;
     DEFINE INDEX IF NOT EXISTS tsp_session_turn ON TABLE tsp FIELDS sessionId, turn UNIQUE;

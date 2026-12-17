@@ -8,6 +8,7 @@ import type { GetShortMemory, ListTurns, ListTasks } from '../../short-memory/pr
 type Result<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
 type Notebook = import('../../plugins/notebook/service.ts').Notebook;
 type Routes = {
+  '/notebook/delete': [Parameters<Notebook['remove']>[0],Result<Notebook['remove']>];
   '/notebook/search': [Parameters<Notebook['search']>[0], Result<Notebook['search']>];
   '/notebook/read': [Parameters<Notebook['read']>[0], Result<Notebook['read']>];
   '/notebook/history': [Parameters<Notebook['history']>[0], Result<Notebook['history']>];

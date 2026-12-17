@@ -56,5 +56,12 @@ Sites can use the existing API Bearer credential and POST JSON directly. No MCP 
 | get_requirement_history | /notebook/history |
 | save_note | /notebook/save |
 | link_notes | /notebook/link |
+| delete_note | /notebook/delete |
 
 Read a note to retrieve its links. Writes require the same revision or previous-title checks as the dashboard. Never retry a write after an ambiguous failure.
+
+## Permanent deletion
+
+Preview with `kind` (tsp, task, project, requirement or diary) and string `id` (turn ID, UUID or diary date). Show the target and effects to the user. Only after explicit approval repeat the request with the returned `confirmation`. A null token on preview means a Task would lose a required source. Resolve its coverage first. Tokens expire after five minutes and become invalid after changes or restart. Read back uncertain results before taking further action.
+
+Deleting a TSP removes it from all Task source lists. Existing summary and diary text stays unchanged. Deleting a Task preserves its TSPs. Notebook links and the deleted requirement's revisions are removed atomically with their owner. Deleting a diary reveals the underlying experiences.

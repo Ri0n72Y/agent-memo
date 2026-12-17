@@ -1,3 +1,4 @@
+import { deleteSchema } from './delete.ts';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from './protocol.ts';
@@ -11,5 +12,6 @@ export function createNotebookRoutes(notes: Notebook) {
   app.post('/history', zValidator('json', historySchema), async c => c.json(await notes.history(c.req.valid('json'))));
   app.post('/save', zValidator('json', saveSchema), async c => c.json(await notes.save(c.req.valid('json'))));
   app.post('/link', zValidator('json', linkSchema), async c => c.json(await notes.link(c.req.valid('json'))));
+  app.post('/delete',zValidator('json',deleteSchema),async c=>c.json(await notes.remove(c.req.valid('json'))));
   return app;
 }

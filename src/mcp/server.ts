@@ -1,3 +1,4 @@
+import { deleteSchema } from '../plugins/notebook/delete.ts';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -23,7 +24,7 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
   const { $schema:_, ...json } = z.toJSONSchema(schema,{io:'input',target:'draft-7'});
   const spec:Tool = {
     name, description, inputSchema:{...json,type:'object'} as Tool['inputSchema'],
-    annotations:{readOnlyHint,openWorldHint:false},
+    annotations:{readOnlyHint,openWorldHint:false,...(name==='delete_note'?{destructiveHint:true,idempotentHint:false}:{})},
   };
   return {spec, execute:async (args:unknown) => {
     const input = schema.safeParse(args);
@@ -48,6 +49,7 @@ export function createMcp({tsp,tasks,catalog,short,notebook,health}:Services) {
     tool('get_note','Read one project, requirement or task with its links. Use get_task for full Task experiences.',readSchema,true,x=>notebook.read(x)),
     tool('save_note','Create a project (title, summary, content) or requirement (title, content). For edits include id and updatedAt from get_note, plus reason for requirements. Task rename requires id and previous title or null.',saveSchema,false,x=>notebook.save(x)),
     tool('get_requirement_history','Read prior requirement snapshots with revision reasons. Start with offset 0.',historySchema,true,x=>notebook.history(x)),
+    tool('delete_note','Preview deletion with kind and id. Show affected references and obtain explicit user approval before sending confirmation. Never retry uncertain writes. Summaries and diaries are not rewritten.',deleteSchema,false,x=>notebook.remove(x)),
     tool('link_notes','Attach or detach a task to a project or requirement, or a parent requirement to a child. Set attach explicitly.',linkSchema,false,x=>notebook.link(x)),
   ];
   return async (request:Request) => {
