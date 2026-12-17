@@ -1,3 +1,5 @@
+import type { DailyPage } from './protocol.ts';
+import { effectiveTime, timeCondition } from '../database/memory.ts';
 import { FileError } from '../filesystem/types.ts';
 import type { Database } from '../database/surreal.ts';
 import type { Catalog } from '../database/catalog.ts';
@@ -19,6 +21,10 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
     const parsed = getShortMemorySchema.safeParse(input);
     if (!parsed.success) throw new FileError(400, 'Invalid Short Memory read arguments.');
     const query = parsed.data, today = dateOf(Date.now()), selected = selectedDays(query, today);
+    return readDays(selected,today,query.format);
+  }
+
+  async function readDays(selected:ReturnType<typeof selectedDays>,today:string,format?:string) {
     // Read-only recovery does not hold the global mutation queue. Results are a
     // live view: concurrent source edits may be reflected by the next read.
     const diaries = new Map((await catalog.diariesForDates(selected.filter(d=>!d.raw).map(d=>d.date))).map(d=>[d.date,d]));
@@ -43,7 +49,7 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
       const day=byDay.get(date)!;
       day.needsDiary=day.kind==='raw' && date<today && day.records.length>0 && !raw;
     }
-    const result = query.format==='json'
+    const result = format==='json'
       ? {format:'json' as const,timezone:zone,days}
       : {format:'markdown' as const,timezone:zone,
           days:days.map(({date,kind,needsDiary})=>({date,kind,needsDiary})),
@@ -64,6 +70,47 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
       return { ok: true as const, date: diary.date };
     });
   }
-  return { get, setDiary };
+  /** Select dates before fetching prose. Gaps never consume a page slot. */
+  async function listDays({from,to,after,order,raw}:DailyPage) {
+    const descending=order==='desc';
+    const start=after && !descending && (!from || after>=from) ? shiftDay(after,1) : from;
+    const end=after && descending && (!to || after<=to) ? shiftDay(after,-1) : to;
+    let lower=start && dayStart(start,zone);
+    let upper=end && dayStart(shiftDay(end,1),zone);
+    const dates=new Set<string>();
+    // Bound timestamp transfer even for long histories. A full batch can
+    // skip the rest of its final day because only distinct dates matter.
+    while(dates.size<6){
+      const where=timeCondition(lower,upper);
+      const times=await db.rows('SELECT '+effectiveTime+' AS instant FROM tsp'+(where?' WHERE '+where:'')+
+        ' ORDER BY instant '+(descending?'DESC':'ASC')+' LIMIT 128;',
+        {...(lower && {from:lower}),...(upper && {to:upper})}) as {instant:number}[];
+      for(const t of times) dates.add(dateOf(t.instant));
+      if(times.length<128) break;
+      const last=dateOf(times.at(-1)!.instant);
+      if(descending) upper=dayStart(last,zone);
+      else lower=dayStart(shiftDay(last,1),zone);
+    }
+    if(!raw){
+      const diaries=await db.rows('SELECT date FROM diary WHERE date >= $start AND date <= $end ORDER BY date '+
+        (descending?'DESC':'ASC')+' LIMIT 6;', {start:start??'0001-01-01',end:end??'9999-12-30'}) as {date:string}[];
+      for(const d of diaries) dates.add(d.date);
+    }
+    const keys=[...dates].sort();
+    if(descending) keys.reverse();
+    const page=keys.slice(0,5);
+    const days:DayMemory[]=[];
+    const today=dateOf(Date.now());
+    for(const date of page){
+      const result=await readDays([{date,raw}],today,'json');
+      if(result.format==='json') days.push(...result.days.filter(d=>d.kind==='diary'||d.records.length));
+    }
+    const ids=[...new Set(days.flatMap(d=>d.tasks.map(t=>t.taskId)))];
+    const titles=ids.length ? await db.rows('SELECT taskId,title FROM task_summary WHERE taskId IN $ids;', {ids}) as {taskId:string;title?:string}[] : [];
+    const byId=new Map(titles.map(t=>[t.taskId,t.title]));
+    return {timezone:zone,next:keys.length>5?page.at(-1):undefined,days:days.map(d=>({...d,
+      tasks:d.tasks.map(t=>({...t,title:byId.get(t.taskId)??null}))}))};
+  }
+  return { get, setDiary, listDays };
 }
 export type ShortMemoryService = ReturnType<typeof createShortMemory>;
