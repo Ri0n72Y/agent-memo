@@ -1,1 +1,1 @@
-export { useSearchParams } from 'react-router';
+export { Link, Navigate, useSearchParams } from 'react-router';
