@@ -5,6 +5,8 @@ import { nextTurnId } from '../tsp/identity.ts';
 export async function createWriteState(db: Database) {
   const latest = await db.rows('SELECT orderKey FROM tsp ORDER BY orderKey DESC LIMIT 1;');
   let last = latest.length ? BigInt((latest[0] as {orderKey:string}).orderKey) : 0n;
+  const [floor]=await db.rows('SELECT high FROM memo_sequence:turn;') as {high:string}[];
+  if(floor && BigInt(floor.high)>last) last=BigInt(floor.high);
   let pending: Promise<unknown> = Promise.resolve();
   function serialize<T>(work:()=>Promise<T>):Promise<T> {
     const result=pending.then(work);

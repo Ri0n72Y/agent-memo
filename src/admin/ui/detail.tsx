@@ -1,3 +1,4 @@
+import { DeleteNote } from './delete.tsx';
 import { cardAction } from './components.tsx';
 import Markdown from 'react-markdown';
 import { Note } from './notes.tsx';
@@ -33,9 +34,10 @@ export function DraftStorageNotice() {
 
 /** @summary Open the common TSP panel in the sole workspace dialog. */
 export function TspDialog() {
+  const id=useMemoryStore(s=>s.detail?.id);
   const pending=useMemoryStore(s=>s.pending);
   const close=useMemoryStore(s=>s.closeDetail);
-  return <Dialog title="TSP" busy={pending} onClose={close}><DraftStorageNotice /><TspPanel /></Dialog>;
+  return <Dialog title="TSP" busy={pending} onClose={close}><DraftStorageNotice /><TspPanel />{id && <DeleteNote key={id} store={useMemoryStore} kind="tsp" id={id}/>}</Dialog>;
 }
 
 /** @summary Connect the standalone or inline TSP editor to the same Zustand record and draft. */
@@ -123,6 +125,7 @@ export function TaskDialog() {
         </>}
       {(draft || sourceDraft) && <p className="muted">未提交草稿保留在当前浏览器标签页，关闭弹窗后可重新打开继续编辑。</p>}
     </div>
+    <DeleteNote store={useMemoryStore} kind="task" id={id}/>
   </Dialog>;
 }
 

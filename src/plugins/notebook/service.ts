@@ -1,3 +1,4 @@
+import { createDeletion } from './delete.ts';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../database/surreal.ts';
 import type { WriteState } from '../../database/write-state.ts';
@@ -132,6 +133,6 @@ export function createNotebook(db:Database, { serialize }:Pick<WriteState,'seria
     const projects=await db.rows('SELECT projectId, title FROM project WHERE projectId IN $ids;', {ids:[...new Set(edges.map(e=>e.targetId))]}) as {projectId:string;title:string}[];
     return edges.flatMap(e=>projects.filter(p=>p.projectId===e.targetId).map(p=>({...p,taskId:e.sourceId})));
   }
-  return {read,search,save,history,link,projectsForTasks};
+  return {read,search,save,history,link,projectsForTasks,remove:createDeletion(db,serialize)};
 }
 export type Notebook = ReturnType<typeof createNotebook>;

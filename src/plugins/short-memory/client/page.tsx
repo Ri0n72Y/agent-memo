@@ -1,3 +1,4 @@
+import { DeleteNote } from '../../../admin/ui/delete.tsx';
 import { cardAction } from '../../../admin/ui/components.tsx';
 import { DateRangeField } from '../../../admin/ui/date-range.tsx';
 import { useCallback } from 'react';
@@ -13,7 +14,7 @@ import { readOrder, TimeOrder, ReadResult } from '../../../admin/ui/pages/shared
 import type { PageProps } from '../../../admin/ui/pages/shared.tsx';
 
 /** @summary Read daily memory; date, range and raw mode are URL filters. */
-export default function ShortPage({ onOpen,refresh }: PageProps) {
+export default function ShortPage({ store,onOpen,refresh }: PageProps) {
   const [params,setParams] = useSearchParams();
   const date = params.get('date') ?? '', end = params.get('end') ?? '';
   const raw = params.get('raw') === 'true';
@@ -27,12 +28,12 @@ export default function ShortPage({ onOpen,refresh }: PageProps) {
     if(key==='date') { if(until) next.set('end',until); else next.delete('end'); }
     setParams(next);
   }
-  return <ShortPageView date={date} end={end} raw={raw} order={order} state={state} onFilter={filter} onOpen={onOpen}/>;
+  return <ShortPageView store={store} date={date} end={end} raw={raw} order={order} state={state} onFilter={filter} onOpen={onOpen}/>;
 }
 
 /** @summary Show daily diary/raw views and stable links to their sources. */
-function ShortPageView({date,end,raw,order,state,onFilter,onOpen}: {
-  date:string;end:string;raw:boolean;order:SortOrder;
+function ShortPageView({store,date,end,raw,order,state,onFilter,onOpen}: {
+  store:PageProps['store'];date:string;end:string;raw:boolean;order:SortOrder;
   state:ReadState<Extract<Awaited<ReturnType<import('../../../short-memory/service.ts').ShortMemoryService['get']>>,{format:'json'}>>;
   onFilter:(key:string,value:string,until?:string)=>void;onOpen:OpenRecord;
 }) {
@@ -51,7 +52,7 @@ function ShortPageView({date,end,raw,order,state,onFilter,onOpen}: {
         return <details key={day.date} open className="daily-section">
         <summary>{day.date} <Badge>{day.kind==='diary'?'日记':'原始经历'}</Badge></summary><div className="stack">
         {day.needsDiary && <p className="muted">待生成日记</p>}
-        {day.kind==='diary' ? <Card><CardContent><pre>{day.summary}</pre></CardContent></Card> :
+        {day.kind==='diary' ? <Card><CardContent><pre>{day.summary}</pre><DeleteNote key={day.date} kind="diary" id={day.date} store={store}/></CardContent></Card> :
           records.length ? records.map(record=><TurnCard key={record.turnId} record={record} onOpen={onOpen} timeZone={data.timezone}/>) :
           <Empty>当天没有经历。</Empty>}
         {tasks.length>0 && <div className="related-tasks"><h3>关联 Task</h3>{tasks.map((task,index)=><div className="reference-row" key={task.taskId} {...cardAction(()=>onOpen({type:'task',id:task.taskId}))}><span>任务 {index+1} · {displaySpan(task.timeRange,data.timezone)}</span></div>)}</div>}

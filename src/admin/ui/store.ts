@@ -38,6 +38,7 @@ type MemoryState = {
   refresh: number;
   openDetail: (ref:NonNullable<MemoryState['detail']>)=>void;
   closeDetail: ()=>void;
+  afterDelete:(kind:string,id:string)=>void;
   refreshMemory: ()=>void;
   readDetail: ()=>Promise<void>;
   changeMode: (mode:TaskMode)=>void;
@@ -107,6 +108,17 @@ export const useMemoryStore = create<MemoryState>()(
     closeDetail() {
       if(get().pending) return;
       set(s => { s.detail=null; s.task=null; s.turns={}; s.sourceId=null; });
+    },
+    afterDelete(kind,id) {
+      set(s=>{
+        delete s.noteDrafts[kind+':'+id];
+        if(kind==='task') delete s.taskDrafts[id];
+        if(kind==='tsp'){
+          delete s.tspDrafts[id];
+          for(const d of Object.values(s.taskDrafts)) d.covered=d.covered.filter(t=>t!==id);
+        }
+      });
+      if(kind!=='diary') get().closeDetail();
     },
     refreshMemory() { set(s => { s.refresh++; }); },
     async readDetail() {
