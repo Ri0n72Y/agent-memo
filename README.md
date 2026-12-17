@@ -1,4 +1,4 @@
-# Amadeus Memory
+# agent-memo
 
 Private, harness-independent memory service. Node.js 26, pnpm 12.26.0, TypeScript, Cordis 4.2 Alpha, Hono, Zod, Axios, SurrealDB 4.0.2 / SurrealKV. Sites only forwards authenticated HTTP; the service is the memory source of truth. This repository maintains the service independently. See [source history](ORIGIN.md).
 
