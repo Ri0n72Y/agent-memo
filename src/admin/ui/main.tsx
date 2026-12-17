@@ -50,7 +50,7 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
 /** @summary Persistent sidebar and route-driven workspace layout. */
 function MemoryView({ page, debugOnly, onRefresh, children }: { page: Page; debugOnly: boolean; onRefresh: () => void; children: ReactNode }) {
   return <div className="shell">
-    <aside className="sidebar"><div className="brand"><span className="mark" aria-hidden="true">A</span><div><strong>Amadeus</strong><small>Memory console</small></div></div>
+    <aside className="sidebar"><div className="brand"><span className="mark" aria-hidden="true">A</span><div><strong>agent-memo</strong><small>Console</small></div></div>
       <nav aria-label="Memory" className="stack">
         {!debugOnly && <><p className="eyebrow">MEMORY</p>{memoryPages.map(p => <NavLink key={p} end to={p} className="nav-link">{pages[p].title}</NavLink>)}</>}
         <p className="eyebrow">SYSTEM</p><NavLink end to="/debug" className="nav-link">DEBUG Terminal</NavLink>
