@@ -1,5 +1,5 @@
 import { storedRecordSchema, writeTspSchema } from '../tsp/protocol.ts';
-import { listTasksSchema } from '../short-memory/protocol.ts';
+import { dailyPageSchema, listTasksSchema } from '../short-memory/protocol.ts';
 import { failureDetails } from '../failure.ts';
 import { access, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -50,7 +50,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
     // Keep diagnostics useful without logging request bodies, credentials or raw exceptions.
     const path=['/','/short','/task','/tsp','/debug','/client-plugins','/logs',
       '/memory/tsp/list','/memory/tsp/edit','/memory/tsp/filters','/memory/tasks/list','/tsp/get','/tsp/write','/task/list','/task/get','/task/set',
-      '/short-memory/get','/diary/set'].includes(c.req.path)?c.req.path:
+      '/memory/days','/short-memory/get','/diary/set'].includes(c.req.path)?c.req.path:
       c.req.path.startsWith('/assets/')?'/assets/:name':'<unmatched>';
     diagnostics.debug('admin.request_failed', { method:c.req.method,path,status:500,...failureDetails(error),
       reason:error.name==='ZodError'?'Stored data validation failed.':'Management operation failed.' });
@@ -98,6 +98,11 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
   if (memory) {
     app.route('/notebook', createNotebookRoutes(memory.notebook));
     app.post('/memory/tsp/filters', async c => c.json(await memory.catalog.turnFilters()));
+    app.post('/memory/days',zValidator('json',dailyPageSchema),async c=>{
+      const page=await memory.short.listDays(c.req.valid('json'));
+      const ids=new Set(page.days.flatMap(d=>d.tasks.map(t=>t.taskId)));
+      return c.json({...page,projects:await memory.notebook.projectsForTasks([...ids])});
+    });
     app.post('/memory/tasks/list', zValidator('json',listTasksSchema), async c=>{
       const page=await memory.catalog.listTasks(c.req.valid('json'));
       const badges=await memory.notebook.projectsForTasks(page.records.map(t=>t.taskId));
