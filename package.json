@@ -23,17 +23,19 @@
     "acceptance:short": "node dist/node/src/check-short.js --disposable"
   },
   "dependencies": {
+    "@deepseek-ai/cordis": "4.2.0-alpha.3",
+    "@deepseek-ai/cordis-plugin-loader": "1.2.0-alpha.3",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/xterm": "5.5.0",
     "axios": "^1.22.0",
     "hono": "^4.13.23",
-    "zod": "^4.6.7",
-    "@deepseek-ai/cordis": "4.2.0-alpha.3",
-    "@deepseek-ai/cordis-plugin-loader": "1.2.0-alpha.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tsdown/css": "0.22.2",
     "@types/node": "^26.0.0",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
@@ -44,11 +46,10 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-router": "7.18.7",
+    "tsdown": "0.22.2",
     "typescript": "^5.9.3",
     "vite": "^6.4.3",
-    "zustand": "5.0.12",
-    "tsdown": "0.22.2",
-    "@tsdown/css": "0.22.2"
+    "zustand": "5.0.12"
   },
   "packageManager": "pnpm@12.26.0",
   "imports": {
