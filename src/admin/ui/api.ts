@@ -16,6 +16,7 @@ type Routes = {
   '/memory/tsp/list': [Partial<ListTurns>, Result<Catalog['listTurns']>];
   '/memory/tsp/filters': [Record<string,never>, Result<Catalog['turnFilters']>];
   '/tsp/get': [{ turnId: string }, { records: StoredTurn[] }];
+  '/memory/tsp/edit': [Pick<StoredTurn,'turnId'|'updatedAt'> & {record:WriteTsp}, {turnId:string}];
   '/tsp/write': [WriteTsp, { ok: true; turnId: string }];
   '/memory/tasks/list': [Partial<ListTasks>, Result<Catalog['listTasks']> & {projects:Result<Notebook['projectsForTasks']>}];
   '/task/list': [Partial<ListTasks>, Result<Catalog['listTasks']>];

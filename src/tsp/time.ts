@@ -15,10 +15,10 @@ export function normalizeIdentifiedTurn(input: unknown): StoredTurn {
 }
 
 /** @summary Create or revise a record from authoritative server time; identical retries are no-ops. */
-export function buildTurn(input: TurnSummaryRecord, turnId: string, previous?: StoredTurn, now = new Date().toISOString()): StoredTurn {
+export function buildTurn(input: TurnSummaryRecord, turnId: string, previous?: StoredTurn, now = new Date().toISOString(), allowClear=false): StoredTurn {
   const record: StoredTurn = {
     sessionId: input.sessionId, turn: input.turn, summary: input.summary, turnId,
-    source: input.source ?? previous?.source ?? null,
+    source: allowClear && input.source===null ? null : input.source ?? previous?.source ?? null,
     timestamp: input.timestamp === undefined ? previous?.timestamp ?? null : input.timestamp,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,

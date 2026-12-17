@@ -121,3 +121,14 @@ article[role=button]:focus-visible { outline:2px solid var(--ring); }
 .filter-fields [data-slot=field].range-field { width:auto; }
 
 .reference-row[role=button]{cursor:pointer;}
+
+.range-panel,.tool-tip {z-index:100;box-shadow:0 6px 22px #0005;border:1px solid var(--border)}
+.range-panel {max-height:var(--radix-popover-content-available-height);overflow:auto}
+.tool-tip {background:var(--foreground);color:var(--background);padding:4px 8px;border-radius:5px;font-size:12px}
+.markdown :is(ul,ol) {margin:0;padding:0;list-style-position:inside}
+.markdown li,.markdown li>p {margin:0;line-height:inherit}
+.markdown li>p:first-child {display:inline}
+.markdown :is(ul,ol) :is(ul,ol) {padding-inline-start:1em}
+.markdown {display:flow-root}
+.record-header {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.record-header h3 {margin:0;overflow-wrap:anywhere}

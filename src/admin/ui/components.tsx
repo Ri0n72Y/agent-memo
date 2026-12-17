@@ -1,3 +1,4 @@
+import * as Tooltip from '@radix-ui/react-tooltip';
 import { useEffect, useId, useRef } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cva } from 'class-variance-authority';
@@ -18,9 +19,12 @@ const buttonVariants = cva('button', {
 export function Button({ className, variant, size, type = 'button', ...props }: ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
   return <button data-slot="button" type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
-/** @summary Compact named action with a native tooltip and keyboard-accessible label. */
+/** @summary Compact named action with a shared tooltip and keyboard-accessible label. */
 export function IconButton({icon,label,variant='outline',...props}:Omit<ComponentProps<typeof Button>,'size'|'children'|'aria-label'|'title'> & {icon:ActionIconName;label:string}) {
-  return <Button {...props} variant={variant} size="icon" aria-label={label} title={label}><ActionIcon name={icon}/></Button>;
+  return <Tooltip.Provider delayDuration={300}><Tooltip.Root>
+    <Tooltip.Trigger asChild><Button {...props} variant={variant} size="icon" aria-label={label}><ActionIcon name={icon}/></Button></Tooltip.Trigger>
+    <Tooltip.Content className="tool-tip" sideOffset={6}>{label}</Tooltip.Content>
+  </Tooltip.Root></Tooltip.Provider>;
 }
 export function Card({ className, ...props }: ComponentProps<'article'>) {
   return <article data-slot="card" className={cn('card', className)} {...props} />;

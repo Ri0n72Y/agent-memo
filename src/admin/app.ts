@@ -1,3 +1,4 @@
+import { storedRecordSchema, writeTspSchema } from '../tsp/protocol.ts';
 import { listTasksSchema } from '../short-memory/protocol.ts';
 import { failureDetails } from '../failure.ts';
 import { access, readFile } from 'node:fs/promises';
@@ -48,7 +49,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
     if (error instanceof HTTPException) return error.getResponse();
     // Keep diagnostics useful without logging request bodies, credentials or raw exceptions.
     const path=['/','/short','/task','/tsp','/debug','/client-plugins','/logs',
-      '/memory/tsp/list','/memory/tsp/filters','/memory/tasks/list','/tsp/get','/tsp/write','/task/list','/task/get','/task/set',
+      '/memory/tsp/list','/memory/tsp/edit','/memory/tsp/filters','/memory/tasks/list','/tsp/get','/tsp/write','/task/list','/task/get','/task/set',
       '/short-memory/get','/diary/set'].includes(c.req.path)?c.req.path:
       c.req.path.startsWith('/assets/')?'/assets/:name':'<unmatched>';
     diagnostics.debug('admin.request_failed', { method:c.req.method,path,status:500,...failureDetails(error),
@@ -103,6 +104,11 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
       return c.json({...page,projects:badges});
     });
     app.post('/memory/tsp/list', zValidator('json', listTurnsSchema), async c => c.json(await memory.catalog.listTurns(c.req.valid('json'))));
+    const editTurn=storedRecordSchema.pick({turnId:true,updatedAt:true}).extend({record:writeTspSchema});
+    app.post('/memory/tsp/edit',zValidator('json',editTurn),async c=>{
+      const {record,...revision}=c.req.valid('json');
+      return c.json({turnId:await memory.tsp.write(record,diagnostics.debug,revision)});
+    });
     app.route('/', createTspRoutes(memory.tsp,diagnostics.debug));
     app.route('/', createMemoryRoutes(memory.tasks, { short: memory.short, catalog: memory.catalog },diagnostics.debug));
   }
