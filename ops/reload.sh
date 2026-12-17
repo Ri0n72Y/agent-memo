@@ -6,7 +6,7 @@ mode=all
 if [[ "${1:-}" == --backend-only || "${1:-}" == --client-only ]]; then
   mode=$1; shift
 fi
-compose=(docker compose -p amadeus-memory -f compose.yaml "$@" -f compose.live.yaml)
+compose=(docker compose -p agent-memo -f compose.yaml "$@" -f compose.live.yaml)
 runtime=$(realpath -m ../memory)
 # Refuse to publish to an old checkout-mounted deployment or the wrong directory.
 id=$("${compose[@]}" ps -q memory)

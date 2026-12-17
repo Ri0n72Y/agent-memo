@@ -1,14 +1,16 @@
 # SurrealDB migration and Docker deployment (draft)
 
+**Existing Docker installations** — Before switching from `amadeus-memory`, back up the database and stop both old containers. In the production `.env`, set `COMPOSE_PROJECT_NAME=agent-memo`, `MEMO_VOLUME_NAME=amadeus-memory_memory-data` (verify the actual `/data` volume first) and `MEMO_VOLUME_EXTERNAL=true`. Check the resolved volume before startup. Never run both database containers against the same volume or remove the old volume. Fresh installs and `.env.test` should omit both `MEMO_VOLUME_*` settings.
+
 The production entry point now uses SurrealDB 4.0.2 / SurrealKV. This is a single-node, single application writer deployment, not a HA cluster. The original filesystem services are retained only for legacy tests and rollback/reference, not used by start.ts. No new dependency. The current nine-tool contract replaces set_short_memory with set_diary and exposes daily Short Memory reads; Task uses summarized/new and derives source time spans. The old singleton index is retained in existing databases but no longer read or written. New TSP summaries are capped at 16 KiB UTF-8; imports preserve existing text. Publish updated Sites only at cutover. See [SHORT-MEMORY.md](SHORT-MEMORY.md). The HTTP RPC client uses bound JSON values, a 15-second timeout, no redirects or retries. TSP record IDs are original decimal Snowflakes, with an internal padded decimal orderKey; Task UUIDs and references are unchanged. The dedicated DB uses root credentials for schema initialization in this first private deployment; do not share this server with other applications. A scoped runtime account and separated schema bootstrap should precede a shared or multi-tenant deployment.
 
 ## Linux host layout
 
-Amadeus Memory is an independent Compose project; DSH, ASR/TTS and model services are separate deployments. Do not install them as Memory dependencies or give them direct access to SurrealDB. Use the project name `amadeus-memory` consistently for production (`docker compose -p amadeus-memory ...`). The usual checkout directory name already resolves to this project name; if a differently named deployment exists, inspect its volume and export it before changing the project name.
+Amadeus Memory is an independent Compose project; DSH, ASR/TTS and model services are separate deployments. Do not install them as Memory dependencies or give them direct access to SurrealDB. Use the project name `agent-memo` consistently for production (`docker compose -p agent-memo ...`). The usual checkout directory name already resolves to this project name; if a differently named deployment exists, inspect its volume and export it before changing the project name.
 
 Suggested paths (substitute the actual mounted disks; no host path is hard-coded into Compose):
 
-- SSD: repository checkout such as `/srv/amadeus/agent-memo`; Docker-managed `amadeus-memory_memory-data` volume on the SSD. Keep the existing named volume and SurrealKV engine.
+- SSD: repository checkout such as `/srv/amadeus/agent-memo`; Docker-managed `agent-memo_memory-data` volume on the SSD. Keep the existing named volume and SurrealKV engine.
 - HDD: mounted filesystem such as `/mnt/storage`, with `backups/amadeus-memory/` for exports and offline legacy copies. Models, audio and other archives belong outside Memory.
 - Check the real mount/device, available capacity, Docker data root and volume mountpoint; do not move Docker's data root or the live SurrealKV directory as part of application deployment. If Docker's data root is on the HDD, verify the database's actual location and plan a separate export/restore relocation before claiming it is on SSD. For newer Docker installations, containerd image storage can have a separate path.
 
@@ -17,7 +19,7 @@ lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
 df -h
 findmnt --mountpoint /mnt/storage
 docker info --format '{{.DockerRootDir}}'
-docker volume inspect amadeus-memory_memory-data --format '{{.Mountpoint}}'
+docker volume inspect agent-memo_memory-data --format '{{.Mountpoint}}'
 ```
 
 The volume inspection is expected to succeed only after Compose has created it. On a dedicated Linux server, arrange Docker startup at boot, disable unintended sleep/hibernation, and verify SSH access and HDD mounting after reboot. Keep `.env` outside Git and restrict it to the service operator (mode 0600). Both containers use Docker's local log driver (10 MB per file, 3 files per container); the DEBUG stream reads Cordis' bounded native logger buffer. Monitor free disk space, container health and actual memory usage before setting resource limits. No GPU is required by Memory.
@@ -28,7 +30,7 @@ The volume inspection is expected to succeed only after Compose has created it. 
 
 ## Isolated acceptance before production
 
-Production and test share `compose.yaml`, the Dockerfile, service code and database schema. Select the instance with its environment file: production `.env` uses the existing project `amadeus-memory` and ports 3182/3183; `.env.test` uses `amadeus-memory-test` and ports 13182/13183. Compose isolates its network and named volume by project; use independent API and database credentials. The test instance has no LAN/public Dashboard origin or production tunnel. `MEMORY_ENV=test` is checked only by the acceptance CLI, never to select different application behavior. Both acceptance programs require `--disposable` and write synthetic records; Short Memory also refuses nonempty TSP, Task or Diary tables.
+Production and test share `compose.yaml`, the Dockerfile, service code and database schema. Select the instance with its environment file: production `.env` uses the existing project `agent-memo` and ports 3182/3183; `.env.test` uses `amadeus-memory-test` and ports 13182/13183. Compose isolates its network and named volume by project; use independent API and database credentials. The test instance has no LAN/public Dashboard origin or production tunnel. `MEMORY_ENV=test` is checked only by the acceptance CLI, never to select different application behavior. Both acceptance programs require `--disposable` and write synthetic records; Short Memory also refuses nonempty TSP, Task or Diary tables.
 
 Prepare `.env.test` once using the example and independent random credentials (for example, generate each secret with `openssl rand -hex 32`). Compose shell environment variables and explicit `-p` take precedence over the environment file: do not export production settings into the test shell or override the test project name. Before starting or removing a stack, verify the resolved project is `amadeus-memory-test` and the volume is `amadeus-memory-test_memory-data` (the check below does not print secrets).
 
@@ -60,10 +62,10 @@ This validates the actual container image, SurrealDB integration, HTTP API and p
 - Run commands at the repository root. Docker Compose v2 is required. Build first and inspect configuration without printing secrets to shared logs.
 
 ```sh
-docker compose -p amadeus-memory config --quiet
-docker compose -p amadeus-memory build
-docker compose -p amadeus-memory up -d --wait surreal
-docker compose -p amadeus-memory ps
+docker compose -p agent-memo config --quiet
+docker compose -p agent-memo build
+docker compose -p agent-memo up -d --wait surreal
+docker compose -p agent-memo ps
 ```
 
 ## Import (application stopped)
@@ -71,12 +73,12 @@ docker compose -p amadeus-memory ps
 Set the absolute host path to the backup's FS_ROOT. Bind it read-only. The migration preflights all source files, checks source IDs, imports TSPs before Tasks, converts legacy sources into summarized with new:[], preserves UUID and text, and never overwrites conflicting records. If an older draft SurrealDB volume already contains non-disposable data, export it and arrange migration before upgrade; this importer targets canonical legacy FS backups, not old draft database tables. It is repeatable when destination records are identical. A failure can leave a partial import. The importer reports its stage, relative source file or destination record ID, safe error category and confirmed/imported counts (confirmed includes identical existing records; an uncertain write is not counted). Fix the cause, rerun against the same stopped destination, or restore a clean destination. Do not start the application until import succeeds. No destructive cleanup is automatic.
 
 ```sh
-docker compose -p amadeus-memory stop memory
-docker compose -p amadeus-memory run --rm --no-deps -v "/absolute/path/to/backup:/legacy:ro" memory pnpm migrate /legacy
-docker compose -p amadeus-memory up -d --wait memory
-docker compose -p amadeus-memory ps
-docker compose -p amadeus-memory logs --tail=50 memory | sed '/Dashboard authorization:/d'
-docker compose -p amadeus-memory exec memory node -e "fetch('http://127.0.0.1:3182/health',{headers:{Authorization:'Bearer '+process.env.LOCAL_API_KEY}}).then(async r=>{console.log('health',r.status);if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+docker compose -p agent-memo stop memory
+docker compose -p agent-memo run --rm --no-deps -v "/absolute/path/to/backup:/legacy:ro" memory pnpm migrate /legacy
+docker compose -p agent-memo up -d --wait memory
+docker compose -p agent-memo ps
+docker compose -p agent-memo logs --tail=50 memory | sed '/Dashboard authorization:/d'
+docker compose -p agent-memo exec memory node -e "fetch('http://127.0.0.1:3182/health',{headers:{Authorization:'Bearer '+process.env.LOCAL_API_KEY}}).then(async r=>{console.log('health',r.status);if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 ```
 
 On Windows use the actual absolute backup path (Docker Desktop must be permitted to mount it). The routine `pnpm check` runs TypeScript checking and unit tests only; `pnpm test` executes only `tests/unit` and writes build output solely under checkout-local `dist/node`. The optional `pnpm test:integration` suite uses temporary fixtures and in-process components; it is not a substitute for SurrealDB acceptance. The API and Short Memory acceptance commands write disposable records and require both `--disposable` and `MEMORY_ENV=test`; run them only in the isolated Compose project selected by `.env.test` above, never against production or after importing real memory. Production startup is checked with authenticated, read-only health and known-record reads; do not write synthetic acceptance records into the production corpus. Docker builds the React shell with Vite and page plugins with tsdown in a build stage and serves only the authenticated HTML routes and hashed output assets. Run the real acceptance scripts inside the isolated acceptance container before production import. For rollback before cutover, stop the new service and resume the unchanged old service. After new production writes, the old JSON backup is stale: do not revert traffic without reconciling the new records.
@@ -144,7 +146,7 @@ References: [Docker local logging](https://docs.docker.com/engine/logging/driver
 
 ## Dashboard authentication and optional remote access
 
-Every Memory process startup generates random 256-bit launch tokens (one shared by loopback and public HTTPS, and an independent one for optional LAN access) and a separate random 256-bit Cookie signing key. All are process-local; no ADMIN_TOKEN or ADMIN_PASSWORD setting is needed (remove legacy settings). The startup console intentionally prints the loopback and, if enabled, public and LAN authorization URLs on lines beginning `Dashboard authorization: `. Retrieve the desired URL privately by filtering the exact configured origin, including the path and query prefix, before selecting the last match. For loopback: `docker compose -p amadeus-memory logs --no-log-prefix memory | grep -F 'Dashboard authorization: http://127.0.0.1:3183/?token=' | tail -n 1`. For public or LAN access, replace `http://127.0.0.1:3183` in the filter with the exact configured origin. Use the same Compose file options as the deployment. These lines are credentials, not shareable diagnostics: do not paste them into chat, expose the raw container logs, or ship them to external logging services. The application DEBUG stream never receives these URLs or the signing key. If log rotation has removed the current URL and no browser session remains, restart only the memory service to obtain fresh credentials.
+Every Memory process startup generates random 256-bit launch tokens (one shared by loopback and public HTTPS, and an independent one for optional LAN access) and a separate random 256-bit Cookie signing key. All are process-local; no ADMIN_TOKEN or ADMIN_PASSWORD setting is needed (remove legacy settings). The startup console intentionally prints the loopback and, if enabled, public and LAN authorization URLs on lines beginning `Dashboard authorization: `. Retrieve the desired URL privately by filtering the exact configured origin, including the path and query prefix, before selecting the last match. For loopback: `docker compose -p agent-memo logs --no-log-prefix memory | grep -F 'Dashboard authorization: http://127.0.0.1:3183/?token=' | tail -n 1`. For public or LAN access, replace `http://127.0.0.1:3183` in the filter with the exact configured origin. Use the same Compose file options as the deployment. These lines are credentials, not shareable diagnostics: do not paste them into chat, expose the raw container logs, or ship them to external logging services. The application DEBUG stream never receives these URLs or the signing key. If log rotation has removed the current URL and no browser session remains, restart only the memory service to obtain fresh credentials.
 
 Paste the authorization URL directly into the browser address bar. A successful GET / exchanges the launch token for an HttpOnly, host-only, SameSite=Strict signed cookie and redirects to /. All other requests without a valid cookie receive plain 401. No login page, user database, credential file or browser-side token storage. Cookies expire after seven days (server checks signed expiry) or at process restart, whichever comes first. Restarting Memory invalidates all previous launch tokens and cookies without changing the MCP API key or database. Clear site cookies to end the browser session. A token or stolen cookie remains a credential while valid; the URL can be recorded in browser history or proxy logs despite no-referrer and the clean redirect. Avoid sharing full login URLs, and use the address bar rather than following a cross-site link because Host/Origin/Sec-Fetch-Site guards reject cross-site requests.
 
@@ -164,8 +166,8 @@ Use SSH local forwarding when transport encryption is required. For a trusted pr
 ip -br -4 addr show scope global
 # Edit .env: ADMIN_LAN_IP=<actual-private-IPv4>
 # Keep the existing ADMIN_PUBLIC_ORIGIN, key and database credentials.
-docker compose -p amadeus-memory -f compose.yaml -f compose.lan.yaml config --quiet
-docker compose -p amadeus-memory -f compose.yaml -f compose.lan.yaml up -d --build --no-deps --wait memory
+docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml config --quiet
+docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml up -d --build --no-deps --wait memory
 ```
 
 The override adds only the explicit LAN IP:3183 mapping; the original loopback mappings stay available for cloudflared. The LAN authorization URL in private logs uses its own generated token, not the public/loopback token. Read only the latest URLs privately. Use the same two Compose files for future service updates while LAN access is desired. On other LAN machines, open the printed LAN authorization URL directly. Verify unauthenticated LAN GET returns 401, a correct LAN login works, an arbitrary Host is rejected, and public HTTPS and MCP still work. No database or API LAN port is added. LAN HTTP is unencrypted: memory, token and cookie can be intercepted by devices on the network; do not expose via router forwarding or untrusted Wi-Fi. Reserve the IP and use network isolation or SSH for untrusted networks.

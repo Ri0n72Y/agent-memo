@@ -40,8 +40,8 @@ pnpm typecheck
 pnpm build:admin
 pnpm build:host
 bash ops/publish.sh
-docker compose -p amadeus-memory -f compose.yaml -f compose.lan.yaml -f compose.live.yaml config --quiet
-docker compose -p amadeus-memory -f compose.yaml -f compose.lan.yaml -f compose.live.yaml up -d --build --no-deps --wait memory
+docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml -f compose.live.yaml config --quiet
+docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml -f compose.live.yaml up -d --build --no-deps --wait memory
 ```
 
 Omit compose.lan.yaml when unused. Keep .env and the existing database volume. The live overlay mounts host, admin and prompts read-only from `../memory` (the directory beside the agent-memo checkout, e.g. `/home/rion/home/memory`) with bind.create_host_path:false. The checkout's dist and prompts are never mounted. `ops/publish.sh` copies completed outputs and the fixed prompt into that directory, retaining previous hashed assets and replacing the completed Host pointer and single Client release by rename. Direct invocation is permitted only with Memory stopped; the live reload script calls the same low-level publisher after compatibility checks. It is an explicit release operation, not a build hook. Do not publish concurrently or while a build watcher is writing output. Source, node_modules and package manifests remain immutable in the image. First startup requires building and publishing as the ordinary host user; first restart creates new authorization credentials. Switching branches, installation, clean builds and tests are safe in the deployment checkout after this mount migration. For an existing checkout-mounted live container, first copy its mounted production outputs to the sibling directory and recreate only Memory with the new overlay; do not change checkout files until the old mounts have been detached.
@@ -58,7 +58,7 @@ bash ops/reload.sh -f compose.lan.yaml
 The script verifies the running container's three external mounts and package/lock/workspace/launcher hashes, typechecks, builds the selected faces locally, rejects a changed protected Host before publication, publishes the completed artifacts, then sends SIGHUP for Host updates. `--backend-only` publishes only Host and prompts; `--client-only` builds/publishes only Client and sends no signal. Watchers are local only: stop them and use `bash ops/reload.sh --client-only -f compose.lan.yaml` to build and publish a complete Client release. Never send HUP to a non-live process. For a planned incompatible release, build all faces and the image before downtime, stop only Memory, run `bash ops/publish.sh`, and recreate it with the intended image; retain the database volume.
 
 ```sh
-docker compose -p amadeus-memory logs --no-log-prefix --tail=80 memory |
+docker compose -p agent-memo logs --no-log-prefix --tail=80 memory |
   grep -F 'amadeus-live live.'
 ```
 

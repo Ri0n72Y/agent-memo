@@ -52,3 +52,5 @@ services:
     restart: unless-stopped
 volumes:
   memory-data:
+    name: "${MEMO_VOLUME_NAME:-${COMPOSE_PROJECT_NAME}_memory-data}"
+    external: ${MEMO_VOLUME_EXTERNAL:-false}
