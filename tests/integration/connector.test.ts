@@ -250,7 +250,8 @@ test('local admin serves real terminal assets and incremental logs without expos
   assert.ok(page.headers.get('Content-Security-Policy')?.includes("script-src 'self' 'sha256-"+expectedHash+"';"));
   for(const path of Object.values(build.imports)) assert.ok(assets.includes(path));
   for(const path of build.shellCss) {assert.ok(html.includes(path));assert.ok(assets.includes(path));}
-  assert.ok(build.pages['/notebook']);
+  assert.ok(build.pages['/project']);
+  assert.ok(build.pages['/requirement']);
   assert.equal(new Set(Object.values(build.pages)).size,Object.keys(build.pages).length);
   for(const path of Object.values(build.pages)) assert.ok(assets.includes(path));
   assert.equal((await local('/debug')).status, 200);

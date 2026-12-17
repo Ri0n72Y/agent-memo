@@ -23,7 +23,7 @@ type MemoryState = {
   noteDrafts: Record<string,NoteDraft>;
   draftNote: (key:string,value:NoteDraft|null)=>void;
   writeNote: <T>(work:()=>Promise<T>)=>Promise<T>;
-  detail: MemoryRef | null;
+  detail: MemoryRef | {type:'project'|'requirement';id:string} | null;
   mode: TaskMode;
   task: TaskFields | null;
   turns: Record<string,StoredTurn>;
@@ -36,7 +36,7 @@ type MemoryState = {
   taskError: string;
   tspError: string;
   refresh: number;
-  openDetail: (ref:MemoryRef)=>void;
+  openDetail: (ref:NonNullable<MemoryState['detail']>)=>void;
   closeDetail: ()=>void;
   refreshMemory: ()=>void;
   readDetail: ()=>Promise<void>;
@@ -95,12 +95,12 @@ export const useMemoryStore = create<MemoryState>()(
     taskDrafts:{}, tspDrafts:{}, pending:false,
     readError:'', sourceError:'', taskError:'', tspError:'', refresh:0,
     openDetail(ref) {
-      if(get().detail || get().pending) return;
+      if(get().pending) return;
       set(s => {
         s.detail=ref; s.mode='recent'; s.task=null; s.turns={}; s.sourceId=null;
         s.readError=''; s.sourceError=''; s.taskError=''; s.tspError='';
       });
-      void get().readDetail();
+      if(ref.type==='task'||ref.type==='tsp') void get().readDetail();
     },
     closeDetail() {
       if(get().pending) return;

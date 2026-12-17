@@ -62,3 +62,16 @@ export function Dialog({ title, busy, onClose, children, className }: { title: s
     <div data-slot="dialog-content" className="dialog-content">{children}</div>
   </dialog>;
 }
+
+/** Keep native links and nested controls independent of the card action. */
+export function cardAction(open:()=>void) {
+  return {
+    tabIndex:0, role:'button',
+    onClick:(e:React.MouseEvent<HTMLElement>)=>{
+      if(!(e.target as Element).closest('button,a,input,select,textarea,summary') && !window.getSelection()?.toString()) open();
+    },
+    onKeyDown:(e:React.KeyboardEvent<HTMLElement>)=>{
+      if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); open(); }
+    },
+  };
+}

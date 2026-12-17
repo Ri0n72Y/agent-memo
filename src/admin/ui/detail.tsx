@@ -1,3 +1,5 @@
+import Markdown from 'react-markdown';
+import { Note } from '../../plugins/notebook/client/page.tsx';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { TaskRead } from '../../task-summary/protocol.ts';
@@ -89,6 +91,7 @@ export function TaskDialog() {
   const canEdit=isTaskEditMode(s.mode) && task?.summary!==undefined && task.summarized!==undefined && task.new!==undefined;
   return <Dialog title="Task" className="task-dialog" busy={s.pending} onClose={s.closeDetail}>
     <DraftStorageNotice />
+    <Note store={useMemoryStore} kind="task" id={id}/>
     <div className="stack">
       <Field className="short-filter"><FieldLabel htmlFor="task-mode">读取范围</FieldLabel>
         <Select id="task-mode" value={s.mode} disabled={s.pending || !!sourceDraft} onChange={e=>s.changeMode(e.target.value as TaskMode)}>
@@ -116,7 +119,7 @@ export function TaskDialog() {
 /** @summary Present the Task projection and one inline source panel. */
 function TaskContentView({task,turns,sourceId,locked,onSelect,sourcePanel}:{task:TaskRead;turns:Record<string,StoredTurn>;sourceId:string|null;locked:boolean;onSelect:(id:string)=>void;sourcePanel:ReactNode}) {
   return <>
-    {task.summary!==undefined && <section className="stack"><h3>Summary</h3><pre>{task.summary ?? '尚未生成摘要'}</pre></section>}
+    {task.summary!==undefined && <section className="stack"><h3>Summary</h3><div className="markdown"><Markdown skipHtml components={{img:()=>null}}>{task.summary ?? '尚未生成摘要'}</Markdown></div></section>}
     {(['summarized','new'] as const).map(field=>{
       const ids=task[field];
       if(!ids) return null;

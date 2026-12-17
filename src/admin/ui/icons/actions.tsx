@@ -1,8 +1,8 @@
-import { RefreshCw, ChevronLeft, ChevronRight, Filter, ExternalLink, Pencil, Save, Copy, Check, ChevronUp, ChevronDown, Trash2, X } from 'lucide-react';
+import { Plus, Search, Unlink, History, RefreshCw, ChevronLeft, ChevronRight, Filter, ExternalLink, Pencil, Save, Copy, Check, ChevronUp, ChevronDown, Trash2, X } from 'lucide-react';
 
 // Standard Lucide glyphs, tree-shaken by the existing client builds.
 const icons={
-  refresh:RefreshCw, previous:ChevronLeft, next:ChevronRight, filter:Filter,
+  add:Plus, search:Search, unlink:Unlink, history:History, refresh:RefreshCw, previous:ChevronLeft, next:ChevronRight, filter:Filter,
   open:ExternalLink, edit:Pencil, save:Save, copy:Copy, check:Check,
   collapse:ChevronUp, expand:ChevronDown, clear:Trash2, cancel:X,
 } as const;

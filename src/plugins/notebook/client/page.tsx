@@ -1,47 +1,33 @@
 import { useCallback, useState } from 'react';
-import { Link as RouterLink, Navigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import type { Kind, Item, Detail, Target, Save, Link } from '../protocol.ts';
 import type { Notebook } from '../service.ts';
 import { post, useRead, HttpError } from '../../../admin/ui/api.ts';
-import { Alert, Badge, Button, Card, CardHeader, CardTitle, CardContent, Empty, Input, Textarea } from '../../../admin/ui/components.tsx';
+import { cardAction, Dialog, IconButton, Alert, Badge, Button, Card, CardHeader, CardTitle, CardContent, Empty, Input, Textarea } from '../../../admin/ui/components.tsx';
 import { ReadResult, Pagination, type PageProps } from '../../../admin/ui/pages/shared.tsx';
 import type { NoteDraft } from '../../../admin/ui/store.ts';
 import { displayTime } from '../../../admin/ui/time.ts';
 
 const names = {project:'工程', requirement:'需求', task:'任务'};
-const kinds = ['project','requirement'] as const;
 type Open = (target:Target)=>void;
-
 function failure(error:unknown) {
-  if (error instanceof HttpError) return error.message;
-  return '写入结果未确认，请刷新核对后再操作。';
+  return error instanceof HttpError ? error.message : '写入结果未确认，请刷新核对后再操作。';
 }
 
-/** @summary Keep navigation and applied search in the URL across detail visits. */
-export default function NotebookPage(props:PageProps) {
-  const [params,setParams] = useSearchParams();
-  const id = params.get('id');
-  const kind = params.get('kind') === 'task' ? 'task' : kinds.find(k=>k===params.get('kind')) ?? 'project';
-  if (kind==='task' && (!id || id==='new')) return <Navigate replace to="/task"/>;
-  const query = params.get('q') ?? '';
-  const open:Open = target=>setParams({kind:target.kind,id:target.id});
+export default function NoteList({store,refresh}:PageProps) {
+  const [params,setParams]=useSearchParams();
+  const kind=window.location.pathname==='/requirement'?'requirement':'project';
+  const query=params.get('q')??'';
+  const open=(id:string)=>store.getState().openDetail({type:kind,id});
   return <div className="stack">
-    <div className="list-toolbar">
-      <div className="actions">{kinds.map(k=><Button key={k} variant={k===kind?'default':'outline'}
-        aria-pressed={k===kind} onClick={()=>setParams({kind:k})}>{names[k]}</Button>)}</div>
-      {kind==='task' ? <RouterLink to="/task">返回任务列表</RouterLink> : id ? <Button variant="outline" onClick={()=>setParams({kind})}>返回列表</Button>
-        : <Button onClick={()=>open({kind,id:'new'})}>新建{names[kind]}</Button>}
-    </div>
-    {!id ? <Picker key={kind+query} kind={kind} refresh={props.refresh} query={query}
-      search={q=>setParams({kind,q})} choose={open}/>
-      : id==='new' && kind!=='task' ? <Editor {...props} key={kind} kind={kind} open={open}/>
-      : <Note {...props} key={kind+id} kind={kind} id={id} open={open}/>}
+    <Picker key={kind+query} kind={kind} refresh={refresh} query={query}
+      search={q=>setParams({q})} choose={item=>open(item.id)} create={()=>open('new')}/>
   </div>;
 }
 
 /** @summary Search previews without expanding Task sources or full project notes. */
-function Picker({kind,refresh,query,search,choose,exclude}:{
-  kind:Kind;refresh:number;query:string;search:(query:string)=>void;choose:(item:Item)=>void;exclude?:string;
+function Picker({kind,refresh,query,search,choose,exclude,create}:{
+  kind:Kind;refresh:number;query:string;search:(query:string)=>void;choose:(item:Item)=>void;exclude?:string;create?:()=>void;
 }) {
   const [offset,setOffset] = useState(0);
   const state = useRead(useCallback((signal:AbortSignal)=>post('/notebook/search',{kind,query,offset},signal),[kind,query,offset,refresh]));
@@ -52,13 +38,13 @@ function Picker({kind,refresh,query,search,choose,exclude}:{
       search(String(new FormData(event.currentTarget).get('q') ?? '').trim());
     }}>
       <Input name="q" aria-label="检索笔记" placeholder="搜索标题、摘要或正文" maxLength={200} defaultValue={query}/>
-      <Button type="submit" variant="outline">搜索</Button>
+      <IconButton type="submit" icon="search" label="搜索"/>
+      {create && <IconButton icon="add" label={'新建'+names[kind]} onClick={create}/>}
     </form>
     <ReadResult state={state}>{data=><>
       {!data.items.length && <Empty>没有匹配的{names[kind]}。</Empty>}
-      {data.items.map(item=><Card key={item.id}>
+      {data.items.map(item=><Card key={item.id} {...(item.id===exclude?{}:cardAction(()=>choose(item)))}>
         <CardHeader className="record-header"><CardTitle>{item.title || '未命名任务'}</CardTitle>
-          <Button size="sm" disabled={item.id===exclude} variant="outline" onClick={()=>choose(item)}>{exclude?'关联':'查看'}</Button>
         </CardHeader>
         <CardContent><p className="summary preview">{item.summary || '暂无摘要'}</p></CardContent>
       </Card>)}
@@ -68,28 +54,37 @@ function Picker({kind,refresh,query,search,choose,exclude}:{
   </div>;
 }
 
-type NoteProps = PageProps & Target & {open:Open};
-
-/** @summary Re-read both ends of references after explicit writes. */
-function Note(props:NoteProps) {
-  const {kind,id,refresh,open,onOpen} = props;
-  const state = useRead(useCallback((signal:AbortSignal)=>post('/notebook/read',{kind,id},signal),[kind,id,refresh]));
-  return <ReadResult state={state}>{({record,links})=><>
-    <Card><CardHeader className="record-header"><CardTitle>{record.title || '未命名任务'}</CardTitle>
-      {kind==='task' ? <Button onClick={()=>onOpen({type:'task',id})}>查看任务与经历</Button>
-        : <span className="muted">{displayTime(record.updatedAt)}</span>}
-    </CardHeader><CardContent>
+type Store=PageProps['store'];
+type NoteProps = Target & {store:Store;refresh:number;open:Open};
+function navigate(store:Store):Open {
+  return ({kind,id})=>store.getState().openDetail({type:kind,id});
+}
+export function NoteDialog({kind,id,store}:Target & {store:Store}) {
+  const pending=store(s=>s.pending);
+  return <Dialog title={names[kind]} busy={pending} onClose={store.getState().closeDetail}>
+    {id==='new'?<Editor kind={kind} store={store} open={navigate(store)}/>:<Note store={store} kind={kind} id={id}/>}
+  </Dialog>;
+}
+export function Note({kind,id,store}:Target & {store:Store}) {
+  const refresh=store(s=>s.refresh);
+  const props={kind,id,store,refresh,open:navigate(store)};
+  const state=useRead(useCallback((signal:AbortSignal)=>post('/notebook/read',{kind,id},signal),[kind,id,refresh]));
+  return <ReadResult state={state}>{({record,links})=><div className="stack">
+    <div className="record-header"><h3>{record.title || '未命名任务'}</h3>
+      {kind!=='task' && <span className="muted">{displayTime(record.updatedAt)}</span>}
+    </div>
+    <Editor {...props} record={record}/>
+    {kind!=='task' && <>
       {record.summary && <p className="summary">{record.summary}</p>}
-      {record.content && <pre>{record.content}</pre>}
-    </CardContent></Card>
-    <Editor {...props} record={record} open={open}/>
+      <pre>{record.content}</pre>
+    </>}
     <Relations {...props} links={links}/>
     {kind==='requirement' && <History id={id}/>}
-  </>}</ReadResult>;
+  </div>}</ReadResult>;
 }
 
 /** @summary Persist only unsubmitted edits, including their original concurrency token. */
-function Editor({record,kind,store,open}:PageProps & {record?:Detail;kind:Kind;open:Open}) {
+function Editor({record,kind,store,open}: {store:Store;record?:Detail;kind:Kind;open:Open}) {
   const key = kind+':'+(record?.id ?? 'new');
   const saved = store(s=>s.noteDrafts[key]);
   const pending = store(s=>s.pending);
@@ -97,8 +92,7 @@ function Editor({record,kind,store,open}:PageProps & {record?:Detail;kind:Kind;o
   const draft:NoteDraft = saved ?? { title:record?.title ?? '', summary:kind==='project'?record?.summary ?? '':'',
     content:record?.content ?? '',reason:'',updatedAt:record?.updatedAt ?? '',previous:record?.title ?? null };
   const set = (value:NoteDraft|null)=>{store.getState().draftNote(key,value);setError('');};
-  if (record && !saved) return <div><Button variant="outline" onClick={()=>set(draft)}>
-    {kind==='task'?'编辑短标题':'编辑笔记'}</Button></div>;
+  if (record && !saved) return <div><IconButton icon="edit" label={kind==='task'?'编辑短标题':'编辑笔记'} onClick={()=>set(draft)}/></div>;
   const stale = record && (kind==='task' ? draft.previous!==record.title : draft.updatedAt!==record.updatedAt);
   async function save() {
     const {title,content,summary,updatedAt,reason,previous} = draft;
@@ -122,8 +116,8 @@ function Editor({record,kind,store,open}:PageProps & {record?:Detail;kind:Kind;o
     {kind==='requirement' && record && <label>修订原因<Input required maxLength={500} disabled={pending}
       value={draft.reason} onChange={e=>set({...draft,reason:e.target.value})}/></label>}
     {error && <Alert>{error}</Alert>}
-    <div className="actions"><Button type="submit" disabled={pending||!!stale}>保存</Button>
-      <Button variant="outline" disabled={pending} onClick={()=>set(null)}>放弃草稿</Button></div>
+    <div className="actions"><IconButton icon="save" label="保存" type="submit" disabled={pending||!!stale}/>
+      <IconButton icon="cancel" label="放弃草稿" disabled={pending} onClick={()=>{set(null);if(!record) store.getState().closeDetail();}}/></div>
   </form>;
 }
 
@@ -150,7 +144,7 @@ function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited
         <div><Badge>{kind==='requirement' && note.kind===kind ? incoming?'上级需求':'子需求' : names[note.kind]}</Badge>
           <Button variant="ghost" onClick={()=>open({kind:note.kind,id:note.id})}>{note.title || '未命名任务'}</Button>
           <p className="summary preview">{note.summary}</p></div>
-        <Button size="sm" variant="outline" disabled={pending} onClick={()=>void change(note,incoming,false)}>解除关联</Button>
+        <IconButton icon="unlink" label="解除关联" disabled={pending} onClick={()=>void change(note,incoming,false)}/>
       </div>)}
       <div className="actions">{choices.map(k=><Button key={k} disabled={pending} variant="outline"
         onClick={()=>{setQuery('');setPick(pick===k?null:k);setError('');}}>
@@ -164,8 +158,7 @@ function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited
 /** @summary Fetch archived snapshots only when requested. */
 function History({id}:{id:string}) {
   const [show,setShow] = useState(false);
-  return <div className="stack"><div><Button variant="outline" onClick={()=>setShow(!show)}>
-    {show?'收起':'查看'}修订历史</Button></div>{show && <Versions id={id}/>}</div>;
+  return <div className="stack"><div><IconButton icon="history" label="修订历史" aria-expanded={show} onClick={()=>setShow(!show)}/></div>{show && <Versions id={id}/>}</div>;
 }
 
 function Versions({id}:{id:string}) {

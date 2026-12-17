@@ -1,3 +1,6 @@
+import { useRef, useState, useLayoutEffect } from 'react';
+import Markdown from 'react-markdown';
+import { Button, cardAction } from './components.tsx';
 import type { ReactNode } from 'react';
 import type { StoredTurn } from '../../tsp/protocol.ts';
 import { eventTime } from '../../tsp/time.ts';
@@ -20,23 +23,44 @@ export function turnTime(record:StoredTurn,timeZone?:string) {
 
 /** Render one TSP; identifiers are internal navigation keys, never headings. */
 export function TurnCard({ record, onOpen, preview = true, action, timeZone }: { record: StoredTurn; onOpen?: OpenRecord; preview?: boolean; action?: ReactNode; timeZone?:string }) {
-  return <Card>
+  return <Card {...(onOpen?cardAction(()=>onOpen({type:'tsp',id:record.turnId})): {})}>
     <CardHeader className="record-header"><div className="record-heading"><CardTitle>{turnTime(record,timeZone)}</CardTitle><CardDescription>{turnOrigin(record)}</CardDescription></div>
-      {action ?? (onOpen && <IconButton variant="ghost" icon="open" label="查看 / 编辑 TSP" onClick={() => onOpen({ type:'tsp',id:record.turnId })}/>)}
+      {action}
     </CardHeader>
     <CardContent><p className={preview ? 'summary preview' : 'summary'}>{record.summary}</p></CardContent>
   </Card>;
 }
 
-/** Render a task list item without fetching TSP bodies or inventing a title. */
-export function TaskCard({ record, onOpen }: { record: TaskSummary & { title?: string | null; timeRange?: TaskTimeRange }; onOpen: OpenRecord }) {
-  return <Card>
-    <CardHeader className="record-header"><div className="record-heading">{record.title && <CardTitle>{record.title}</CardTitle>}
+
+export function TaskCard({record,onOpen,projects,onProject}:{
+  record:TaskSummary & {title?:string|null;timeRange?:TaskTimeRange};
+  onOpen:OpenRecord;projects:{projectId:string;title:string}[];onProject:(id:string)=>void;
+}) {
+  const box=useRef<HTMLDivElement>(null);
+  const [expanded,setExpanded]=useState(false);
+  const [long,setLong]=useState(false);
+  useLayoutEffect(()=>{
+    const element=box.current!;
+    const measure=()=>setLong(element.scrollHeight>240);
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(element);
+    return ()=>observer.disconnect();
+  },[record.summary]);
+  return <Card {...cardAction(()=>onOpen({type:'task',id:record.taskId}))}>
+    <CardHeader className="record-header"><div className="record-heading">
+      {record.title && <CardTitle>{record.title}</CardTitle>}
       <CardDescription>{displaySpan(record.timeRange)}</CardDescription>
-      <CardDescription><Badge>{record.summarized.length} 已摘要</Badge> <Badge>{record.new.length} 待摘要</Badge></CardDescription></div>
-      <IconButton variant="ghost" icon="open" label="查看 / 编辑 Task" onClick={() => onOpen({type:'task',id:record.taskId})}/>
-    </CardHeader>
-    <CardContent><p className="summary">{record.summary ?? '尚未生成摘要'}</p>
-      <a href={'/notebook?kind=task&id='+record.taskId}>编辑短标题与关联</a></CardContent>
+      <div className="actions">
+        <Badge>{record.summarized.length} 已摘要</Badge><Badge>{record.new.length} 待摘要</Badge>
+        {projects.map(p=><Button key={p.projectId} size="sm" variant="outline" onClick={()=>onProject(p.projectId)}>{p.title}</Button>)}
+      </div>
+    </div></CardHeader>
+    <CardContent>
+      <div className={'markdown'+(expanded?'':' clipped')} ref={box}>
+        <Markdown skipHtml components={{img:()=>null}}>{record.summary ?? '尚未生成摘要'}</Markdown>
+      </div>
+      {long && <IconButton icon={expanded?'collapse':'expand'} label={expanded?'收起':'展开'} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}/>}
+    </CardContent>
   </Card>;
 }

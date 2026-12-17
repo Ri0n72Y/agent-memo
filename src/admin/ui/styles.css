@@ -1,3 +1,4 @@
+@import 'react-day-picker/style.css';
 :root { color-scheme: dark; font: 14px/1.55 system-ui,sans-serif; --background:#10151d; --foreground:#e1e8f0; --card:#161e29; --card-foreground:var(--foreground); --sidebar:#0c121a; --muted:#202b3a; --muted-foreground:#a7b4c6; --border:#344151; --input:#415065; --primary:#8ebaff; --primary-foreground:#102139; --accent:#26364c; --destructive:#ffb0a8; --ring:#8ebaff; --radius:.5rem; background:var(--background); color:var(--foreground); }
 * { box-sizing:border-box; }
 body { margin:0; }
@@ -105,3 +106,16 @@ pre { background:var(--sidebar); border:1px solid var(--border); border-radius:v
 
 .detail-toolbar .actions:has(.copy-fallback) { flex-basis:100%; }
 .copy-control:has(.copy-fallback) { flex:1 1 280px; }
+
+article[role=button], .daily-section > summary { cursor:pointer; }
+article[role=button]:hover { border-color:var(--primary); }
+article[role=button]:focus-visible { outline:2px solid var(--ring); }
+.daily-section > summary { font-size:1.14rem; font-weight:600; margin-bottom:.7rem; }
+.markdown { overflow-wrap:anywhere; }
+.markdown.clipped { max-height:240px; overflow:hidden; }
+.markdown a { color:var(--primary); }
+.markdown > :first-child { margin-top:0; }
+.range-panel { background:var(--card); color:inherit; border:1px solid var(--border); border-radius:var(--radius); padding:1rem; }
+.range-panel .rdp-root { --rdp-accent-color:var(--primary); --rdp-accent-background-color:var(--accent); --rdp-day-width:36px; --rdp-day-height:36px; --rdp-day_button-width:35px; --rdp-day_button-height:35px; }
+.range-panel .rdp-selected { color:var(--foreground); }
+.filter-fields [data-slot=field].range-field { width:auto; }

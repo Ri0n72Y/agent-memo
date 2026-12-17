@@ -1,3 +1,4 @@
+import { NoteDialog } from '../../plugins/notebook/client/page.tsx';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import type { ReactNode } from 'react';
@@ -12,7 +13,7 @@ import { TaskDialog, TspDialog, DraftStorageNotice } from './detail.tsx';
 import { useMemoryStore } from './store.ts';
 import './styles.css';
 
-const memoryPages = ['/', '/notebook', '/task', '/tsp'] as const;
+const memoryPages = ['/', '/project', '/requirement', '/task', '/tsp'] as const;
 
 /** @summary Route pages and render exactly one reusable detail dialog in the shared workspace. */
 function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context['amadeusClient'] }) {
@@ -34,7 +35,9 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
       </> : <>
         <Route path="/" element={outlet('/')} />
         <Route path="/short" element={<Navigate replace to={'/' + search} />} />
-        <Route path="/notebook" element={outlet('/notebook')} />
+        <Route path="/project" element={outlet('/project')} />
+        <Route path="/requirement" element={outlet('/requirement')} />
+        <Route path="/notebook" element={<Navigate replace to={new URLSearchParams(search).get('kind')==='requirement'?'/requirement':'/project'}/>} />
         <Route path="/task" element={outlet('/task')} />
         <Route path="/tsp" element={outlet('/tsp')} />
         <Route path="/debug" element={outlet('/debug')} />
@@ -43,7 +46,7 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
     </Routes>
     {!debugOnly && detail && (detail.type === 'task'
       ? <TaskDialog key={detail.id} />
-      : <TspDialog key={detail.id} />)}
+      : detail.type==='tsp' ? <TspDialog key={detail.id} /> : <NoteDialog store={useMemoryStore} key={detail.type+detail.id} kind={detail.type} id={detail.id}/>)}
   </MemoryView>;
 }
 

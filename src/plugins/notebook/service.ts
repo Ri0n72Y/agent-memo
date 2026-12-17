@@ -124,6 +124,14 @@ export function createNotebook(db:Database, { serialize }:Pick<WriteState,'seria
       return {ok:true};
     });
   }
-  return {read,search,save,history,link};
+  /** Resolve only the project badges needed for one page of tasks. */
+  async function projectsForTasks(ids:string[]) {
+    if(!ids.length) return [];
+    const edges=await db.rows("SELECT sourceId, targetId FROM notebook_link WHERE sourceKind='task' AND targetKind='project' AND sourceId IN $ids;",{ids}) as {sourceId:string;targetId:string}[];
+    if(!edges.length) return [];
+    const projects=await db.rows('SELECT projectId, title FROM project WHERE projectId IN $ids;', {ids:[...new Set(edges.map(e=>e.targetId))]}) as {projectId:string;title:string}[];
+    return edges.flatMap(e=>projects.filter(p=>p.projectId===e.targetId).map(p=>({...p,taskId:e.sourceId})));
+  }
+  return {read,search,save,history,link,projectsForTasks};
 }
 export type Notebook = ReturnType<typeof createNotebook>;

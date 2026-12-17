@@ -1,3 +1,4 @@
+import { DateRangeField, shiftDate } from '../../../admin/ui/date-range.tsx';
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { FormEvent, ReactNode } from 'react';
@@ -79,11 +80,13 @@ function TspPageView({ draft,error,options,order,onOrder,onTextChange,onSourceCh
       <FieldGroup className="filter-fields">
         <MultiSelect label="来源" values={values.source} selected={draft.source}
           loading={options.loading} onChange={onSourceChange}/>
-        {textLabels.map(([key,label]) => <Field key={key} data-invalid={Boolean(error) && (key === 'from' || key === 'to')}>
-          <FieldLabel htmlFor={'filter-' + key}>{label}</FieldLabel>
-          <Input id={'filter-' + key} type={key === 'from' || key === 'to' ? 'date' : 'text'} value={draft[key]}
-            aria-invalid={Boolean(error) && (key === 'from' || key === 'to')} onChange={e => onTextChange(key,e.target.value)} />
-        </Field>)}
+        <Field><FieldLabel htmlFor="filter-session">Session ID</FieldLabel>
+          <Input id="filter-session" value={draft.sessionId} onChange={e=>onTextChange('sessionId',e.target.value)}/>
+        </Field>
+        <Field className="range-field"><FieldLabel>日期范围</FieldLabel>
+          <DateRangeField from={draft.from} to={shiftDate(draft.to,-1)} placeholder="全部日期"
+            onApply={(a,b)=>{onTextChange('from',a);onTextChange('to',shiftDate(b||a,1));}}/>
+        </Field>
         <div className="actions filter-actions"><IconButton icon="filter" label="应用筛选" variant="default" type="submit"/><IconButton icon="cancel" label="清除筛选" onClick={onClear}/></div>
       </FieldGroup>
       {error && <Alert>{error}</Alert>}
