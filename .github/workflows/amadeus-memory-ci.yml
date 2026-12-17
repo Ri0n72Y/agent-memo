@@ -25,7 +25,7 @@ jobs:
       - run: pnpm build:host
       - name: Validate production and test Compose configuration
         run: |
-          docker compose --env-file compose.env.example config --format json | node -e 'const c=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const a=require("node:assert/strict"); a.equal(c.name,"amadeus-memory"); a.equal(c.volumes["memory-data"].name,"amadeus-memory_memory-data"); a.equal(c.services.memory.environment.MEMORY_ENV,"production"); a.deepEqual(c.services.memory.ports.map(p=>[String(p.published),String(p.target)]).sort(),[["3182","3182"],["3183","3183"]]);'
+          docker compose --env-file compose.env.example config --format json | node -e 'const c=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const a=require("node:assert/strict"); a.equal(c.name,"agent-memo"); a.equal(c.volumes["memory-data"].name,"agent-memo_memory-data"); a.equal(c.services.memory.environment.MEMORY_ENV,"production"); a.deepEqual(c.services.memory.ports.map(p=>[String(p.published),String(p.target)]).sort(),[["3182","3182"],["3183","3183"]]);'
           docker compose --env-file compose.test.env.example config --format json | node -e 'const c=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const a=require("node:assert/strict"); a.equal(c.name,"amadeus-memory-test"); a.equal(c.volumes["memory-data"].name,"amadeus-memory-test_memory-data"); a.equal(c.services.memory.environment.MEMORY_ENV,"test"); a.deepEqual(c.services.memory.ports.map(p=>[String(p.published),String(p.target)]).sort(),[["13182","13182"],["13183","13183"]]);'
         env:
           LOCAL_API_KEY: ci-local-api-key-for-config-validation

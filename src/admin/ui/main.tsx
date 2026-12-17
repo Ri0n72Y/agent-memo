@@ -1,4 +1,4 @@
-import { NoteDialog } from '../../plugins/notebook/client/page.tsx';
+import { NoteDialog } from './notes.tsx';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import type { ReactNode } from 'react';

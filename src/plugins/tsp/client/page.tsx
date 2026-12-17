@@ -1,3 +1,5 @@
+import { memoryZone } from '../../../admin/ui/time.ts';
+import { dayStart } from '../../../short-memory/dates.ts';
 import { DateRangeField, shiftDate } from '../../../admin/ui/date-range.tsx';
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -12,6 +14,11 @@ import type { PageProps } from '../../../admin/ui/pages/shared.tsx';
 
 type FilterOptions = { source:string[] };
 const emptyOptions:FilterOptions = {source:[]};
+function calendarDate(value:string|null){
+  if(!value || !/^\d{4}-\d\d-\d\d$/.test(value)) return '';
+  const t=Date.parse(value);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0,10)===value ? value : '';
+}
 type Criteria = FilterOptions & { sessionId: string; from: string; to: string };
 const emptyCriteria: Criteria = {...emptyOptions,sessionId:'',from:'',to:''};
 const textLabels = [['sessionId','Session ID'],['from','起始日期（UTC）'],['to','截止日期（UTC，不含）']] as const;
@@ -22,7 +29,7 @@ export default function TspPage(props: PageProps) {
   const [params,setParams] = useSearchParams();
   const criteria=useMemo<Criteria>(()=>({
     source:[...new Set(params.getAll('source').filter(Boolean))],
-    sessionId:params.get('sessionId')??'', from:params.get('from')??'', to:params.get('to')??'',
+    sessionId:params.get('sessionId')??'', from:calendarDate(params.get('from')), to:calendarDate(params.get('to')),
   }),[params]);
   const order=readOrder(params.get('order'));
   // Options belong to the page, not the applied filter or pagination key.
@@ -48,7 +55,7 @@ function TspResults({ onOpen, refresh, criteria, options, onApply, order, onOrde
   const {source,sessionId,from,to} = criteria;
   const load = useCallback((signal: AbortSignal) => post('/memory/tsp/list', {
     source,...(sessionId?{sessionId}:{}),
-    ...(from?{from:from+'T00:00:00Z'}:{}),...(to?{to:to+'T00:00:00Z'}:{}),
+    ...(from?{from:dayStart(from,memoryZone)}:{}),...(to?{to:dayStart(to,memoryZone)}:{}),
     order, limit:10, ...(paging.cursor ? { beforeTurnId:paging.cursor } : {}),
   },signal), [source,sessionId,from,to,order,paging.cursor,refresh]);
   const state = useRead(load);

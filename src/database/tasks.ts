@@ -23,9 +23,14 @@ export function createTasks(db:Database,state:WriteState,debug:DebugLog):TaskSum
         if('new' in data) {
           record={...data,taskId};
         } else {
-          const rows=await db.rows('SELECT '+taskFields+' FROM type::record("task_summary", $id);',{id:taskId});
+          const rows=await db.rows('SELECT '+taskFields+', title FROM type::record("task_summary", $id);',{id:taskId});
           if(!rows.length) throw new FileError(404,'Task does not exist.');
-          const current=taskSummarySchema.parse(rows[0]);
+          const {title,...fields}=rows[0] as TaskSummary & {title?:string|null};
+          const current=taskSummarySchema.parse(fields);
+          const base=data.previous;
+          if(base && (base.summary!==current.summary || base.title!==(title??null) ||
+            base.summarized.length!==current.summarized.length || base.summarized.some((id,i)=>current.summarized[i]!==id)))
+            throw new FileError(409,'Task changed. Reload before saving.');
           const covered=new Set(data.summarized), existing=new Set(taskRefs(current));
           if(current.summarized.some(id=>!covered.has(id)) || data.summarized.some(id=>!existing.has(id)))
             throw new FileError(409,'Task coverage changed; read the current Task before compressing.');
@@ -33,7 +38,7 @@ export function createTasks(db:Database,state:WriteState,debug:DebugLog):TaskSum
         }
         const bytes=checkSize(record);
         await validateTurnRefs(db, taskRefs(record));
-        await db.query('UPSERT type::record("task_summary", $id) MERGE $data RETURN NONE;', { id: taskId, data: record });
+        await db.query('UPSERT type::record("task_summary", $id) MERGE $data RETURN NONE;', { id: taskId, data: !("new" in data) && data.previous?.nextTitle ? {...record,title:data.previous.nextTitle} : record });
         log('task.write.complete', { taskId, bytes, summarized: record.summarized.length, new: record.new.length });
         return taskId;
       });

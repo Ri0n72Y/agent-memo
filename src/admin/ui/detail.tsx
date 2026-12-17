@@ -1,5 +1,6 @@
+import { cardAction } from './components.tsx';
 import Markdown from 'react-markdown';
-import { Note } from '../../plugins/notebook/client/page.tsx';
+import { Note } from './notes.tsx';
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { TaskRead } from '../../task-summary/protocol.ts';
@@ -91,7 +92,7 @@ export function TaskDialog() {
   const canEdit=isTaskEditMode(s.mode) && task?.summary!==undefined && task.summarized!==undefined && task.new!==undefined;
   return <Dialog title="Task" className="task-dialog" busy={s.pending} onClose={s.closeDetail}>
     <DraftStorageNotice />
-    <Note store={useMemoryStore} kind="task" id={id}/>
+    <Note store={useMemoryStore} kind="task" id={id} edit={title=>canEdit && !draft && <IconButton icon="edit" label="编辑任务" disabled={s.pending} onClick={()=>s.editTask(title)}/>}/>
     <div className="stack">
       <Field className="short-filter"><FieldLabel htmlFor="task-mode">读取范围</FieldLabel>
         <Select id="task-mode" value={s.mode} disabled={s.pending || !!sourceDraft} onChange={e=>s.changeMode(e.target.value as TaskMode)}>
@@ -103,12 +104,12 @@ export function TaskDialog() {
       </div></> :
         !task ? <Skeleton /> : <>
           {s.mode==='refs' && <p className="muted">仅加载摘要和完整引用列表，点击单条 TSP 读取正文；未读取的新增经历不会自动计入摘要覆盖。</p>}
-          <div className="actions detail-actions">{canEdit && !draft && <IconButton icon="edit" label="编辑 Summary" disabled={s.pending} onClick={s.editTask}/>}<CopyJson value={task}/></div>
+          <div className="actions detail-actions"><CopyJson value={task}/></div>
           <TaskContentView task={task} turns={s.turns} sourceId={s.sourceId} locked={s.pending || !!sourceDraft} onSelect={s.selectSource}
             sourcePanel={s.sourceId ? <TspPanel key={s.sourceId} /> : null} />
           {canEdit && draft && <TaskEditorView draft={draft} sources={(task.new ?? []).map(id=>({id,summary:s.turns[id]?.summary}))}
             pending={s.pending} sourceLocked={!!sourceDraft} error={s.taskError}
-            onSummary={s.setTaskSummary} onToggle={s.toggleCoverage} onCancel={s.cancelTask}
+            onTitle={s.setTaskTitle} onSummary={s.setTaskSummary} onToggle={s.toggleCoverage} onCancel={s.cancelTask}
             onSave={e=>{e.preventDefault();void s.saveTask();}} onRead={()=>void s.readDetail()} />}
         </>}
       {(draft || sourceDraft) && <p className="muted">未提交草稿保留在当前浏览器标签页，关闭弹窗后可重新打开继续编辑。</p>}
@@ -130,8 +131,8 @@ function TaskContentView({task,turns,sourceId,locked,onSelect,sourcePanel}:{task
           const expanded=sourceId===id;
           const action=<IconButton icon={expanded?'collapse':'open'} variant="ghost" label={(expanded?'收起':'查看 / 编辑')+' TSP '+(index+1)} disabled={locked} aria-expanded={expanded} onClick={()=>onSelect(id)}/>;
           return <div className="source-row" key={id}>
-            {record && !expanded ? <TurnCard record={record} preview={false} action={action}/> :
-              <div className="reference-row"><span>{record?turnTime(record):`经历 ${index+1} · 正文未加载`}</span>{action}</div>}
+            {record && !expanded ? <TurnCard record={record} preview={false} onOpen={locked?undefined:()=>onSelect(id)} action={action}/> :
+              <div className="reference-row" {...(locked?{}:cardAction(()=>onSelect(id)))}><span>{record?turnTime(record):`经历 ${index+1} · 正文未加载`}</span>{action}</div>}
             {expanded && <div className="inline-tsp">{sourcePanel}</div>}
           </div>;
         })}
@@ -142,13 +143,15 @@ function TaskContentView({task,turns,sourceId,locked,onSelect,sourcePanel}:{task
 
 type TaskEditorViewProps = {
   draft:TaskDraft; sources:{id:string;summary?:string}[]; pending:boolean; sourceLocked:boolean; error:string;
-  onSummary:(value:string)=>void; onToggle:(id:string,checked:boolean)=>void;
+  onTitle:(value:string)=>void; onSummary:(value:string)=>void; onToggle:(id:string,checked:boolean)=>void;
   onSave:(event:FormEvent)=>void; onCancel:()=>void; onRead:()=>void;
 };
 /** @summary Render the Task draft, coverage and explicit save/recovery controls. */
-function TaskEditorView({draft,sources,pending,sourceLocked,error,onSummary,onToggle,onSave,onCancel,onRead}:TaskEditorViewProps) {
+function TaskEditorView({draft,sources,pending,sourceLocked,error,onTitle,onSummary,onToggle,onSave,onCancel,onRead}:TaskEditorViewProps) {
   return <><Separator /><form onSubmit={onSave} className="stack">
     <FieldGroup>
+      <Field><FieldLabel htmlFor="task-title">短标题</FieldLabel>
+        <Input id="task-title" maxLength={120} value={draft.title??''} disabled={pending || draft.needsRead} onChange={e=>onTitle(e.target.value)}/></Field>
       <Field><FieldLabel htmlFor="task-summary">更新 Summary</FieldLabel>
         <Textarea id="task-summary" rows={7} value={draft.summary} disabled={pending || draft.needsRead} onChange={e=>onSummary(e.target.value)} /></Field>
       {sources.length>0 && <FieldSet disabled={pending || draft.needsRead}><FieldLegend>本次摘要覆盖的新增经历</FieldLegend>
@@ -162,7 +165,7 @@ function TaskEditorView({draft,sources,pending,sourceLocked,error,onSummary,onTo
     {error && <Alert>{error}</Alert>}
     <div className="actions">
       {draft.needsRead && !pending ? <IconButton icon="refresh" label="重新读取" disabled={sourceLocked} onClick={onRead}/> :
-        <IconButton icon="save" label={pending?'处理中…':'保存摘要'} variant="default" type="submit" disabled={pending || sourceLocked}/>}
+        <IconButton icon="save" label={pending?'处理中…':'保存任务'} variant="default" type="submit" disabled={pending || sourceLocked}/>}
       <IconButton icon="cancel" label="取消编辑" disabled={pending || draft.needsRead} onClick={onCancel}/>
       {pending && <span className="muted" role="status">处理中…</span>}
     </div>

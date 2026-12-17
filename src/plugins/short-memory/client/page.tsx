@@ -1,3 +1,4 @@
+import { cardAction } from '../../../admin/ui/components.tsx';
 import { DateRangeField } from '../../../admin/ui/date-range.tsx';
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
@@ -53,7 +54,7 @@ function ShortPageView({date,end,raw,order,state,onFilter,onOpen}: {
         {day.kind==='diary' ? <Card><CardContent><pre>{day.summary}</pre></CardContent></Card> :
           records.length ? records.map(record=><TurnCard key={record.turnId} record={record} onOpen={onOpen} timeZone={data.timezone}/>) :
           <Empty>当天没有经历。</Empty>}
-        {tasks.length>0 && <div className="related-tasks"><h3>关联 Task</h3>{tasks.map((task,index)=><div className="reference-row" key={task.taskId}><span>任务 {index+1} · {displaySpan(task.timeRange,data.timezone)}</span><IconButton variant="ghost" icon="open" label={'查看任务 '+(index+1)} onClick={()=>onOpen({type:'task',id:task.taskId})}/></div>)}</div>}
+        {tasks.length>0 && <div className="related-tasks"><h3>关联 Task</h3>{tasks.map((task,index)=><div className="reference-row" key={task.taskId} {...cardAction(()=>onOpen({type:'task',id:task.taskId}))}><span>任务 {index+1} · {displaySpan(task.timeRange,data.timezone)}</span></div>)}</div>}
       </div></details>})}
     </>}</ReadResult>
   </div>;
