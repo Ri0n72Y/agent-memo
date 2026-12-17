@@ -11,7 +11,7 @@ import { listTasksSchema, listTurnsSchema } from '../short-memory/protocol.ts';
 import type { ListTasks, ListTurns, SortOrder } from '../short-memory/protocol.ts';
 import { diarySchema } from '../short-memory/protocol.ts';
 
-const listedTask = taskSummarySchema.safeExtend({ title:storedRecordSchema.shape.summary.optional() });
+const listedTask = taskSummarySchema.safeExtend({ title:storedRecordSchema.shape.summary.nullish() });
 const maxBytes = 4 * 1024 * 1024;
 function bounded<T>(rows: T[], limit: number) {
   const records: T[] = [];

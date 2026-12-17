@@ -29,10 +29,10 @@ export function TurnCard({ record, onOpen, preview = true, action, timeZone }: {
 }
 
 /** Render a task list item without fetching TSP bodies or inventing a title. */
-export function TaskCard({ record, onOpen }: { record: TaskSummary & { title?: string; timeRange?: TaskTimeRange }; onOpen: OpenRecord }) {
+export function TaskCard({ record, onOpen }: { record: TaskSummary & { title?: string | null; timeRange?: TaskTimeRange }; onOpen: OpenRecord }) {
   return <Card>
-    <CardHeader className="record-header"><div className="record-heading"><CardTitle>{record.title ?? displaySpan(record.timeRange)}</CardTitle>
-      {record.title && <CardDescription>{displaySpan(record.timeRange)}</CardDescription>}
+    <CardHeader className="record-header"><div className="record-heading">{record.title && <CardTitle>{record.title}</CardTitle>}
+      <CardDescription>{displaySpan(record.timeRange)}</CardDescription>
       <CardDescription><Badge>{record.summarized.length} 已摘要</Badge> <Badge>{record.new.length} 待摘要</Badge></CardDescription></div>
       <IconButton variant="ghost" icon="open" label="查看 / 编辑 Task" onClick={() => onOpen({type:'task',id:record.taskId})}/>
     </CardHeader>

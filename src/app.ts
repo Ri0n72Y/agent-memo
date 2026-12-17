@@ -1,3 +1,4 @@
+import { failureDetails } from './failure.ts';
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -41,7 +42,7 @@ export function createApp(tsp: TspService, tasks: TaskSummaryService, token: str
   app.use('*', bodyLimit({ maxSize: 2 * 1024 * 1024, onError: c => c.json({ error: 'Request exceeds 2 MiB.' }, 413) }));
   app.onError((error, c) => {
     const report = (status: number, reason: string) => {
-      trace(c.get('requestId'))('http.error', { status, reason });
+      trace(c.get('requestId'))('http.error', { status, reason, ...(status >= 500 ? failureDetails(error) : {}) });
     };
     if (error instanceof FileError) {
       report(error.status, error.message);

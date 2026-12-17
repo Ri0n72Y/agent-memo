@@ -1,3 +1,4 @@
+import { failureDetails } from '../failure.ts';
 import { access, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +50,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
       '/memory/tsp/list','/memory/tsp/filters','/tsp/get','/tsp/write','/task/list','/task/get','/task/set',
       '/short-memory/get','/diary/set'].includes(c.req.path)?c.req.path:
       c.req.path.startsWith('/assets/')?'/assets/:name':'<unmatched>';
-    diagnostics.debug('admin.request_failed', { method:c.req.method,path,status:500,
+    diagnostics.debug('admin.request_failed', { method:c.req.method,path,status:500,...failureDetails(error),
       reason:error.name==='ZodError'?'Stored data validation failed.':'Management operation failed.' });
     return c.json({ error: 'Management operation failed.' }, 500);
   });

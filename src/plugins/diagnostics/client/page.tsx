@@ -20,7 +20,14 @@ const localTime = new Intl.DateTimeFormat(undefined, {
 /** @summary Format native Cordis messages only at the presentation boundary. */
 function format(entry:LogEntry) {
   const tone={error:'31',warn:'33',info:'32',debug:'36'}[entry.type];
-  const body=Logger.format({colors:false,export:()=>{}},{...entry,args:visibleLogArgs(entry.args)});
+  const frames:string[]=[];
+  const args=visibleLogArgs(entry.args).map(arg=>{
+    if(!arg || typeof arg!=='object' || !('stack' in arg) || typeof arg.stack!=='string') return arg;
+    const {stack,...fields}=arg;
+    frames.push(stack);
+    return fields;
+  });
+  const body=[Logger.format({colors:false,export:()=>{}},{...entry,args}),...frames].join('\n');
   const prefix=[color('90',localTime.format(new Date(entry.ts))),color(tone,entry.type.toUpperCase().padEnd(5)),
     color(tone,entry.name)].join(' ');
   // Preserve diagnostic/code-frame line breaks, but never pass through control escapes.
