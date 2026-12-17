@@ -1,0 +1,15 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from './protocol.ts';
+import type { Notebook } from './service.ts';
+
+/** Mount behind the caller's authentication and request limits. */
+export function createNotebookRoutes(notes: Notebook) {
+  const app = new Hono();
+  app.post('/search', zValidator('json', searchSchema), async c => c.json(await notes.search(c.req.valid('json'))));
+  app.post('/read', zValidator('json', readSchema), async c => c.json(await notes.read(c.req.valid('json'))));
+  app.post('/history', zValidator('json', historySchema), async c => c.json(await notes.history(c.req.valid('json'))));
+  app.post('/save', zValidator('json', saveSchema), async c => c.json(await notes.save(c.req.valid('json'))));
+  app.post('/link', zValidator('json', linkSchema), async c => c.json(await notes.link(c.req.valid('json'))));
+  return app;
+}

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link as RouterLink, Navigate, useSearchParams } from 'react-router';
 import type { Kind, Item, Detail, Target, Save, Link } from '../protocol.ts';
 import type { Notebook } from '../service.ts';
 import { post, useRead, HttpError } from '../../../admin/ui/api.ts';
@@ -8,8 +8,8 @@ import { ReadResult, Pagination, type PageProps } from '../../../admin/ui/pages/
 import type { NoteDraft } from '../../../admin/ui/store.ts';
 import { displayTime } from '../../../admin/ui/time.ts';
 
-const names = {project:'工程', requirement:'需求', task:'劳动'};
-const kinds = Object.keys(names) as Kind[];
+const names = {project:'工程', requirement:'需求', task:'任务'};
+const kinds = ['project','requirement'] as const;
 type Open = (target:Target)=>void;
 
 function failure(error:unknown) {
@@ -20,16 +20,17 @@ function failure(error:unknown) {
 /** @summary Keep navigation and applied search in the URL across detail visits. */
 export default function NotebookPage(props:PageProps) {
   const [params,setParams] = useSearchParams();
-  const kind = kinds.find(k=>k===params.get('kind')) ?? 'project';
   const id = params.get('id');
+  const kind = params.get('kind') === 'task' ? 'task' : kinds.find(k=>k===params.get('kind')) ?? 'project';
+  if (kind==='task' && (!id || id==='new')) return <Navigate replace to="/task"/>;
   const query = params.get('q') ?? '';
   const open:Open = target=>setParams({kind:target.kind,id:target.id});
   return <div className="stack">
     <div className="list-toolbar">
       <div className="actions">{kinds.map(k=><Button key={k} variant={k===kind?'default':'outline'}
         aria-pressed={k===kind} onClick={()=>setParams({kind:k})}>{names[k]}</Button>)}</div>
-      {id ? <Button variant="outline" onClick={()=>setParams({kind})}>返回列表</Button>
-        : kind!=='task' && <Button onClick={()=>open({kind,id:'new'})}>新建{names[kind]}</Button>}
+      {kind==='task' ? <RouterLink to="/task">返回任务列表</RouterLink> : id ? <Button variant="outline" onClick={()=>setParams({kind})}>返回列表</Button>
+        : <Button onClick={()=>open({kind,id:'new'})}>新建{names[kind]}</Button>}
     </div>
     {!id ? <Picker key={kind+query} kind={kind} refresh={props.refresh} query={query}
       search={q=>setParams({kind,q})} choose={open}/>
@@ -56,7 +57,7 @@ function Picker({kind,refresh,query,search,choose,exclude}:{
     <ReadResult state={state}>{data=><>
       {!data.items.length && <Empty>没有匹配的{names[kind]}。</Empty>}
       {data.items.map(item=><Card key={item.id}>
-        <CardHeader className="record-header"><CardTitle>{item.title || '未命名劳动'}</CardTitle>
+        <CardHeader className="record-header"><CardTitle>{item.title || '未命名任务'}</CardTitle>
           <Button size="sm" disabled={item.id===exclude} variant="outline" onClick={()=>choose(item)}>{exclude?'关联':'查看'}</Button>
         </CardHeader>
         <CardContent><p className="summary preview">{item.summary || '暂无摘要'}</p></CardContent>
@@ -74,8 +75,8 @@ function Note(props:NoteProps) {
   const {kind,id,refresh,open,onOpen} = props;
   const state = useRead(useCallback((signal:AbortSignal)=>post('/notebook/read',{kind,id},signal),[kind,id,refresh]));
   return <ReadResult state={state}>{({record,links})=><>
-    <Card><CardHeader className="record-header"><CardTitle>{record.title || '未命名劳动'}</CardTitle>
-      {kind==='task' ? <Button onClick={()=>onOpen({type:'task',id})}>查看劳动与经历</Button>
+    <Card><CardHeader className="record-header"><CardTitle>{record.title || '未命名任务'}</CardTitle>
+      {kind==='task' ? <Button onClick={()=>onOpen({type:'task',id})}>查看任务与经历</Button>
         : <span className="muted">{displayTime(record.updatedAt)}</span>}
     </CardHeader><CardContent>
       {record.summary && <p className="summary">{record.summary}</p>}
@@ -147,7 +148,7 @@ function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited
       {error && <Alert>{error}</Alert>}
       {links.map(({note,incoming})=><div className="reference-row" key={note.kind+note.id}>
         <div><Badge>{kind==='requirement' && note.kind===kind ? incoming?'上级需求':'子需求' : names[note.kind]}</Badge>
-          <Button variant="ghost" onClick={()=>open({kind:note.kind,id:note.id})}>{note.title || '未命名劳动'}</Button>
+          <Button variant="ghost" onClick={()=>open({kind:note.kind,id:note.id})}>{note.title || '未命名任务'}</Button>
           <p className="summary preview">{note.summary}</p></div>
         <Button size="sm" variant="outline" disabled={pending} onClick={()=>void change(note,incoming,false)}>解除关联</Button>
       </div>)}

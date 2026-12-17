@@ -22,7 +22,7 @@ import type { ShortMemoryService } from '../short-memory/service.ts';
 import type { Catalog } from '../database/catalog.ts';
 
 import type { Notebook } from '../plugins/notebook/service.ts';
-import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from '../plugins/notebook/protocol.ts';
+import { createNotebookRoutes } from '../plugins/notebook/routes.ts';
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
@@ -94,12 +94,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
     return c.json(diagnostics.getDebugLogs(c.req.query('instance'), after));
   });
   if (memory) {
-    const notes = memory.notebook;
-    app.post('/notebook/search', zValidator('json', searchSchema), async c => c.json(await notes.search(c.req.valid('json'))));
-    app.post('/notebook/read', zValidator('json', readSchema), async c => c.json(await notes.read(c.req.valid('json'))));
-    app.post('/notebook/history', zValidator('json', historySchema), async c => c.json(await notes.history(c.req.valid('json'))));
-    app.post('/notebook/save', zValidator('json', saveSchema), async c => c.json(await notes.save(c.req.valid('json'))));
-    app.post('/notebook/link', zValidator('json', linkSchema), async c => c.json(await notes.link(c.req.valid('json'))));
+    app.route('/notebook', createNotebookRoutes(memory.notebook));
     app.post('/memory/tsp/filters', async c => c.json(await memory.catalog.turnFilters()));
     app.post('/memory/tsp/list', zValidator('json', listTurnsSchema), async c => c.json(await memory.catalog.listTurns(c.req.valid('json'))));
     app.route('/', createTspRoutes(memory.tsp,diagnostics.debug));

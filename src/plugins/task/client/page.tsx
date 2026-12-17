@@ -20,7 +20,7 @@ function TaskResults({onOpen,refresh,order,onOrder}:PageProps & {order:SortOrder
   const load = useCallback((signal: AbortSignal) => post('/task/list', { order,limit: 10, ...(paging.cursor ? { afterTaskId: paging.cursor } : {}) }, signal), [order,paging.cursor,refresh]);
   const state = useRead(load);
   return <div className="stack">
-    <div className="list-toolbar"><span className="muted">最近劳动时间</span><TimeOrder order={order} onChange={onOrder}/></div>
+    <div className="list-toolbar"><span className="muted">最近经历时间</span><TimeOrder order={order} onChange={onOrder}/></div>
     <ReadResult state={state}>{data => <>
       <p className="muted">本页 {data.records.length} 个任务</p>
       {data.records.length ? data.records.map(r => <TaskCard key={r.taskId} record={r} onOpen={onOpen} />) : <Empty>尚无 Task。</Empty>}

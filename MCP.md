@@ -44,3 +44,17 @@ Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. Th
 ## Read-only verification
 
 Inside the deployed Memory container, run `node dist/node/src/mcp/check.js`. From a built checkout, run the same command with LOCAL_API_KEY and AGENT_MEMO_URL supplied securely. It launches the stdio adapter, connects to the HTTP listener, discovers tools, checks health and reads both note lists without printing their contents. To verify the external route run it from the remote client with the real HTTPS endpoint.
+
+## Sites HTTP adapter
+
+Sites can use the existing API Bearer credential and POST JSON directly. No MCP handshake or dashboard cookie is required. Both HTTP listeners use the same [schemas](src/plugins/notebook/protocol.ts) and notebook service.
+
+| Tool | POST path |
+| --- | --- |
+| search_notes | /notebook/search |
+| get_note | /notebook/read |
+| get_requirement_history | /notebook/history |
+| save_note | /notebook/save |
+| link_notes | /notebook/link |
+
+Read a note to retrieve its links. Writes require the same revision or previous-title checks as the dashboard. Never retry a write after an ambiguous failure.
