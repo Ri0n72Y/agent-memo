@@ -1,4 +1,5 @@
-import { useId,useRef,useState } from 'react';
+import * as Popover from '@radix-ui/react-popover';
+import { useState } from 'react';
 import { DayPicker,type DateRange } from 'react-day-picker';
 import { zhCN } from 'react-day-picker/locale';
 import { Button,IconButton } from './components.tsx';
@@ -14,16 +15,16 @@ export function shiftDate(s:string,n:number) {
 
 /** Both endpoints are inclusive. Commit the selection in one operation. */
 export function DateRangeField({from,to,onApply,placeholder}:{from:string;to:string;placeholder:string;onApply:(a:string,b:string)=>void}) {
-  const id=useId();
-  const panel=useRef<HTMLDivElement>(null);
+  const [open,setOpen]=useState(false);
   const [range,setRange]=useState<DateRange>();
 
-  function apply(a:string,b:string){panel.current?.hidePopover();onApply(a,b);}
-  return <div>
-    <Button variant="outline" popoverTarget={id} onClick={()=>{
-      setRange({from:parse(from),to:parse(to)});
-    }}>{from||to?[from||'…',to].filter(Boolean).join(' — '):placeholder}</Button>
-    <div ref={panel} popover="auto" id={id} className="range-panel">
+  function apply(a:string,b:string){setOpen(false);onApply(a,b);}
+  return <Popover.Root open={open} onOpenChange={next=>{
+    if(next) setRange({from:parse(from),to:parse(to)});
+    setOpen(next);
+  }}>
+    <Popover.Trigger asChild><Button variant="outline">{from||to?[from||'…',to].filter(Boolean).join(' — '):placeholder}</Button></Popover.Trigger>
+    <Popover.Portal><Popover.Content align="start" sideOffset={5} collisionPadding={8} className="range-panel">
       <DayPicker mode="range" locale={zhCN} defaultMonth={parse(from)} selected={range}
         min={1} resetOnSelect onSelect={setRange}/>
       <div className="actions">
@@ -32,6 +33,6 @@ export function DateRangeField({from,to,onApply,placeholder}:{from:string;to:str
         <IconButton icon="check" label="确认日期" disabled={!range?.from}
           onClick={()=>range?.from && apply(stamp(range.from),range.to?stamp(range.to):'')}/>
       </div>
-    </div>
-  </div>;
+    </Popover.Content></Popover.Portal>
+  </Popover.Root>;
 }

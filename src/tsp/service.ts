@@ -8,6 +8,6 @@ export type TspPage = {
 };
 
 export interface TspService {
-  write(record: WriteTsp, log?: DebugLog): Promise<string>;
+  write(record: WriteTsp, log?:DebugLog,revision?:Pick<StoredTurn,"turnId"|"updatedAt">): Promise<string>;
   get(query: GetTsp, log?: DebugLog): Promise<TspPage>;
 }

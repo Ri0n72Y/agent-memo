@@ -36,6 +36,19 @@ export function TaskCard({record,onOpen,projects,onProject}:{
   record:TaskSummary & {title?:string|null;timeRange?:TaskTimeRange};
   onOpen:OpenRecord;projects:{projectId:string;title:string}[];onProject:(id:string)=>void;
 }) {
+  return <NoteCard title={record.title} summary={record.summary} open={()=>onOpen({type:'task',id:record.taskId})}
+    meta={<>
+      <CardDescription>{displaySpan(record.timeRange)}</CardDescription>
+      <div className="actions">
+        <Badge>{record.summarized.length} 已摘要</Badge><Badge>{record.new.length} 待摘要</Badge>
+        {projects.map(p=><Button key={p.projectId} size="sm" variant="outline" onClick={()=>onProject(p.projectId)}>{p.title}</Button>)}
+      </div>
+    </>}/>;
+}
+
+export function NoteCard({title,summary,open,meta,action}:{
+  title?:string|null;summary?:string|null;open?:()=>void;meta?:ReactNode;action?:ReactNode;
+}) {
   const box=useRef<HTMLDivElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [long,setLong]=useState(false);
@@ -46,19 +59,14 @@ export function TaskCard({record,onOpen,projects,onProject}:{
     const observer=new ResizeObserver(measure);
     observer.observe(element);
     return ()=>observer.disconnect();
-  },[record.summary]);
-  return <Card {...cardAction(()=>onOpen({type:'task',id:record.taskId}))}>
+  },[summary]);
+  return <Card {...(open?cardAction(open):{})}>
     <CardHeader className="record-header"><div className="record-heading">
-      {record.title && <CardTitle>{record.title}</CardTitle>}
-      <CardDescription>{displaySpan(record.timeRange)}</CardDescription>
-      <div className="actions">
-        <Badge>{record.summarized.length} 已摘要</Badge><Badge>{record.new.length} 待摘要</Badge>
-        {projects.map(p=><Button key={p.projectId} size="sm" variant="outline" onClick={()=>onProject(p.projectId)}>{p.title}</Button>)}
-      </div>
-    </div></CardHeader>
+      {title && <CardTitle>{title}</CardTitle>}{meta}
+    </div>{action}</CardHeader>
     <CardContent>
       <div className={'markdown'+(expanded?'':' clipped')} ref={box}>
-        <Markdown skipHtml components={{img:()=>null}}>{record.summary ?? '尚未生成摘要'}</Markdown>
+        <Markdown skipHtml components={{img:()=>null}}>{summary?.replace(/^#{1,6}[ \t]+(?:Summary|Reflection)[ \t]*\r?$/gim,'') ?? ''}</Markdown>
       </div>
       {long && <IconButton icon={expanded?'collapse':'expand'} label={expanded?'收起':'展开'} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}/>}
     </CardContent>

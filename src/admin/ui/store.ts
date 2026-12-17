@@ -16,7 +16,7 @@ export const taskProjections = {
 export type TaskMode = keyof typeof taskProjections;
 export const isTaskEditMode = (mode:TaskMode) => mode==='recent' || mode==='refs';
 type TaskFields = Omit<TaskRead,'newRecords'|'summarizedRecords'>;
-export type TspDraft = { summary: string; needsRead: boolean; timestamp?: string };
+export type TspDraft = { summary: string; needsRead: boolean; source?:string; updatedAt?:string|null; timestamp?: string };
 export type TaskDraft = TspDraft & { covered:string[]; title:string; base?:{title:string|null;summary:string|null;summarized:string[]} };
 export type NoteDraft = { title:string; content:string; summary:string; reason:string; updatedAt:string; previous:string|null };
 type MemoryState = {
@@ -48,9 +48,10 @@ type MemoryState = {
   setTaskSummary: (summary:string)=>void;
   toggleCoverage: (id:string,checked:boolean)=>void;
   cancelTask: ()=>void;
-  saveTask: ()=>Promise<void>;
+  saveTask: (part?:"title"|"summary"|"coverage"|"all")=>Promise<void>;
   editTsp: ()=>void;
   setTspSummary: (summary:string)=>void;
+  setTspSource:(value:string)=>void;
   setTspTimestamp: (timestamp:string)=>void;
   cancelTsp: ()=>void;
   saveTsp: ()=>Promise<void>;
@@ -207,25 +208,41 @@ export const useMemoryStore = create<MemoryState>()(
       if(!task || pending || taskDrafts[task.taskId]?.needsRead) return;
       set(s => { delete s.taskDrafts[task.taskId]; s.taskError=''; });
     },
-    async saveTask() {
+    async saveTask(part="all") {
       const s=get(),task=s.task;
       if(s.pending || s.readError || !task?.summarized || !task.new || (s.sourceId && s.tspDrafts[s.sourceId])) return;
       const draft=s.taskDrafts[task.taskId];
       if(!draft || draft.needsRead) return;
       const base=draft.base;
       if(!base){set(d=>{d.taskError='旧草稿缺少原版本，请复制草稿后取消编辑并重新读取。';});return;}
-      const title=draft.title.trim();
+      const title=part==='all'||part==='title'?draft.title.trim():base.title??'';
       const rename=title!==(base.title??'');
       if(rename && !title){set(d=>{d.taskError='标题不能为空。';});return;}
-      const covered=draft.covered.filter(id=>task.new!.includes(id));
-      const summarized=[...task.summarized,...covered],summary=draft.summary.trim();
-      const titleOnly=rename && !covered.length && draft.summary===(base.summary??'');
+      const covered=part==="title"||part==="summary"?[]:draft.covered.filter(id=>task.new!.includes(id));
+      const summarized=[...task.summarized,...covered],summary=part==="coverage"?base.summary??"":draft.summary.trim();
+      const titleOnly=part==='title'||(rename && !covered.length && draft.summary===(base.summary??''));
+      if(titleOnly && !rename) return;
       if(!titleOnly && (!summary || !summarized.length)) { set(d => { d.taskError='请输入摘要并选择实际覆盖的经历。'; }); return; }
       set(d => { d.pending=true; d.taskError=''; d.taskDrafts[task.taskId].needsRead=true; });
       try {
         if(titleOnly) await post('/notebook/save',{kind:'task',id:task.taskId,title,previous:base.title});
         else await post('/task/set',{taskId:task.taskId,summary,summarized,previous:{...base,...(rename?{nextTitle:title}:{})}});
-        set(d => { delete d.taskDrafts[task.taskId]; d.detail=null; d.task=null; d.turns={}; d.sourceId=null; d.refresh++; });
+        set(d=>{
+          const saved=d.taskDrafts[task.taskId];
+          saved.needsRead=false;
+          if(rename){saved.base!.title=title;saved.title=title;}
+          if(!titleOnly){
+            saved.base!.summary=summary;
+            saved.base!.summarized=summarized;
+            d.task!.summary=summary;
+            d.task!.summarized=summarized;
+            d.task!.new=task.new!.filter(id=>!covered.includes(id));
+            saved.covered=saved.covered.filter(id=>!covered.includes(id));
+            if(part!=='coverage') saved.summary=summary;
+          }
+          if(part==='all'||(!saved.covered.length && saved.title===(saved.base!.title??'') && saved.summary===(saved.base!.summary??''))) delete d.taskDrafts[task.taskId];
+          d.refresh++;
+        });
       } catch(error) {
         set(d => {
           const rejected=rejectedWrite(error) || (error instanceof HttpError && error.status===409);
@@ -237,12 +254,16 @@ export const useMemoryStore = create<MemoryState>()(
     editTsp() {
       const s=get(),id=activeTurnId(s);
       if(s.pending || !id || !s.turns[id]) return;
-      set(d => { d.tspDrafts[id] ??= {summary:s.turns[id].summary,needsRead:false}; d.tspError=''; });
+      set(d => { d.tspDrafts[id] ??= {summary:s.turns[id].summary,updatedAt:s.turns[id].updatedAt,needsRead:false}; d.tspError=''; });
     },
     setTspSummary(summary) {
       const s=get(),id=activeTurnId(s);
       if(s.pending || !id || !s.tspDrafts[id] || s.tspDrafts[id].needsRead) return;
       set(d => { d.tspDrafts[id].summary=summary; d.tspError=''; });
+    },
+    setTspSource(value) {
+      const id=activeTurnId(get());
+      if(id && !get().pending) set(d=>{if(d.tspDrafts[id])d.tspDrafts[id].source=value;});
     },
     setTspTimestamp(timestamp) {
       const s=get(),id=activeTurnId(s);
@@ -266,18 +287,18 @@ export const useMemoryStore = create<MemoryState>()(
       set(d => { d.pending=true; d.tspError=''; d.tspDrafts[id].needsRead=true; });
       let writeConfirmed = false;
       try {
-        const result=await post('/tsp/write',{sessionId:record.sessionId,turn:record.turn,summary,...(timestamp!==undefined && timestamp!==record.timestamp?{timestamp}:{})});
+        const result=await post('/memory/tsp/edit',{turnId:id,updatedAt:draft.updatedAt===undefined?record.updatedAt:draft.updatedAt,record:{sessionId:record.sessionId,turn:record.turn,summary,...(draft.source!==undefined?{source:draft.source.trim()||null}:{}),...(timestamp!==undefined && timestamp!==record.timestamp?{timestamp}:{})}});
         if(result.turnId!==id) throw new Error('返回的 Turn ID 不匹配');
         writeConfirmed = true;
         const saved=(await post('/tsp/get',{turnId:id})).records[0];
         if(!saved || saved.turnId!==id) throw new Error('无法确认保存后的记录');
         set(d => {
           d.turns[id]=saved; delete d.tspDrafts[id]; d.refresh++;
-          if(d.detail?.type==='tsp') { d.detail=null; d.turns={}; }
+
         });
       } catch(error) {
         set(d => {
-          const rejected=!writeConfirmed && rejectedWrite(error);
+          const rejected=!writeConfirmed && (rejectedWrite(error)||error instanceof HttpError && error.status===409);
           d.tspDrafts[id].needsRead=!rejected;
           d.tspError=(writeConfirmed ? '已保存，重新读取失败：' : rejected ? '保存被拒绝：' : '保存未确认：')+message(error);
         });

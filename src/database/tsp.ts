@@ -35,18 +35,20 @@ export function createTsp(db:Database,state:WriteState,debug:DebugLog):TspServic
     return (await db.rows('SELECT ' + turnFields + ' FROM tsp WHERE sessionId = $sessionId AND turn = $turn LIMIT 1;', { sessionId, turn })).map(decodeTurn)[0];
   }
   const tsp: TspService = {
-    async write(input, log = debug) {
+    async write(input, log = debug, revision) {
       const parsed = writeTspSchema.safeParse(input);
       if (!parsed.success) throw new FileError(400, 'Invalid TSP arguments.');
       const {taskIds=[],...original} = parsed.data;
       if (Buffer.byteLength(original.summary, 'utf8') > maxTspSummaryBytes) throw new FileError(413, 'TSP summary exceeds 16 KiB; compress before writing.');
       return serialize(async () => {
         const previous = await bySession(original.sessionId, original.turn);
-        if (previous?.source && original.source && previous.source !== original.source)
+        if (revision && (!previous || previous.turnId!==revision.turnId || previous.updatedAt!==revision.updatedAt))
+          throw new FileError(409,'经历已更改，请重新读取。');
+        if (!revision && previous?.source && original.source && previous.source !== original.source)
           throw new FileError(409, 'Source conflicts with the existing Turn; use a distinct Session ID.');
         // Reserve before the write: an uncertain outcome must never reuse an ID.
         const turnId = previous?.turnId ?? allocateTurnId();
-        const record = buildTurn(original, turnId, previous);
+        const record = buildTurn(original, turnId, previous, undefined, !!revision);
         // The shared writer owns both types of mutation. Validate all target
         // Tasks before persisting anything, even on an identical TSP retry.
         const statements:string[]=[];

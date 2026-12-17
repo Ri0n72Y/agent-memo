@@ -1,11 +1,11 @@
 /** Public artifact contract; never contains host configuration, credentials or memory. */
 export const pages = {
-  '/': { title:'Short Memory', description:'近期记忆 · 按日读取日记和原始经历。', entry:'../../plugins/short-memory/client/index.ts', id:'short' },
+  '/': { title:'短期记忆', description:'近期记忆 · 按日读取日记和原始经历。', entry:'../../plugins/short-memory/client/index.ts', id:'short' },
   '/project': { title:'工程', description:'工程摘要、正文与关联任务。', entry:'../../plugins/notebook/client/index.ts', id:'project' },
   '/requirement': { title:'需求', description:'需求笔记、修订历史与关联任务。', entry:'../../plugins/notebook/client/requirement.ts', id:'requirement' },
-  '/task': { title:'Task List', description:'任务摘要 · 查看、编辑与追溯。', entry:'../../plugins/task/client/index.ts', id:'task' },
-  '/tsp': { title:'TSP List', description:'原子经历 · 筛选、分页、查看与编辑。', entry:'../../plugins/tsp/client/index.ts', id:'tsp' },
-  '/debug': { title:'DEBUG Terminal', description:'Local diagnostics · Read-only · Recent server events.', entry:'../../plugins/diagnostics/client/index.ts', id:'debug' },
+  '/task': { title:'任务', description:'任务摘要 · 查看、编辑与追溯。', entry:'../../plugins/task/client/index.ts', id:'task' },
+  '/tsp': { title:'经历', description:'原子经历 · 筛选、分页、查看与编辑。', entry:'../../plugins/tsp/client/index.ts', id:'tsp' },
+  '/debug': { title:'调试终端', description:'Local diagnostics · Read-only · Recent server events.', entry:'../../plugins/diagnostics/client/index.ts', id:'debug' },
 } as const;
 export type Page = keyof typeof pages;
 
@@ -13,6 +13,8 @@ export type Page = keyof typeof pages;
 // specifiers through the document's native import map.
 export const runtimeEntries = {
   'react':'runtime/react.ts',
+  '@radix-ui/react-tooltip':'runtime/tooltip.ts',
+  '@radix-ui/react-popover':'runtime/popover.ts',
   'react/jsx-runtime':'runtime/jsx.ts',
   'react-router':'runtime/router.ts',
   '@deepseek-ai/cordis':'runtime/cordis.ts',

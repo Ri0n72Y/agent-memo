@@ -1,3 +1,4 @@
+import { NoteCard } from './records.tsx';
 import { useCallback, useState } from 'react';
 import type { Kind, Item, Detail, Target, Save, Link } from '../../plugins/notebook/protocol.ts';
 import type { Notebook } from '../../plugins/notebook/service.ts';
@@ -31,11 +32,7 @@ export function Picker({kind,refresh,query,search,choose,exclude,create}:{
     </form>
     <ReadResult state={state}>{data=><>
       {!data.items.length && <Empty>没有匹配的{names[kind]}。</Empty>}
-      {data.items.map(item=><Card key={item.id} {...(item.id===exclude?{}:cardAction(()=>choose(item)))}>
-        <CardHeader className="record-header"><CardTitle>{item.title || '未命名任务'}</CardTitle>
-        </CardHeader>
-        <CardContent><p className="summary preview">{item.summary || '暂无摘要'}</p></CardContent>
-      </Card>)}
+      {data.items.map(item=><NoteCard key={item.id} {...item} open={item.id===exclude?undefined:()=>choose(item)}/>)}
       {(offset>0 || data.more) && <Pagination page={offset/10+1} next={data.more?'more':null} disabled={false}
         onPrev={()=>setOffset(offset-10)} onNext={()=>setOffset(offset+10)}/>}
     </>}</ReadResult>
@@ -58,14 +55,7 @@ export function Note({kind,id,store,edit}:Target & {store:Store;edit?:(title:str
   const props={kind,id,store,refresh,open:navigate(store)};
   const state=useRead(useCallback((signal:AbortSignal)=>post('/notebook/read',{kind,id},signal),[kind,id,refresh]));
   return <ReadResult state={state}>{({record,links})=><div className="stack">
-    <div className="record-header"><h3>{record.title || '未命名任务'}</h3>
-      {kind!=='task' && <span className="muted">{displayTime(record.updatedAt)}</span>}
-    </div>
     {kind==='task' ? edit?.(record.title) : <Editor {...props} kind={kind} record={record}/>}
-    {kind!=='task' && <>
-      {record.summary && <p className="summary">{record.summary}</p>}
-      <pre>{record.content}</pre>
-    </>}
     <Relations {...props} links={links}/>
     {kind==='requirement' && <History id={id}/>}
   </div>}</ReadResult>;
@@ -80,7 +70,12 @@ function Editor({record,kind,store,open}: {store:Store;record?:Detail;kind:Exclu
   const draft:NoteDraft = saved ?? { title:record?.title ?? '', summary:kind==='project'?record?.summary ?? '':'',
     content:record?.content ?? '',reason:'',updatedAt:record?.updatedAt ?? '',previous:record?.title ?? null };
   const set = (value:NoteDraft|null)=>{store.getState().draftNote(key,value);setError('');};
-  if (record && !saved) return <div><IconButton icon="edit" label="编辑笔记" onClick={()=>set(draft)}/></div>;
+  if (record && !saved) return <>
+    <div className="record-header"><h3>{record.title}</h3><IconButton icon="edit" label="编辑笔记" onClick={()=>set(draft)}/></div>
+    <span className="muted">{displayTime(record.updatedAt)}</span>
+    {record.summary && <p className="summary">{record.summary}</p>}
+    <pre>{record.content}</pre>
+  </>;
   const stale = record && draft.updatedAt!==record.updatedAt;
   async function save() {
     const {title,content,summary,updatedAt,reason} = draft;
@@ -127,12 +122,9 @@ function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited
     <CardHeader><CardTitle>关联笔记</CardTitle></CardHeader>
     <CardContent className="stack">
       {error && <Alert>{error}</Alert>}
-      {links.map(({note,incoming})=><div className="reference-row" key={note.kind+note.id}>
-        <div><Badge>{kind==='requirement' && note.kind===kind ? incoming?'上级需求':'子需求' : names[note.kind]}</Badge>
-          <Button variant="ghost" onClick={()=>open({kind:note.kind,id:note.id})}>{note.title || '未命名任务'}</Button>
-          <p className="summary preview">{note.summary}</p></div>
-        <IconButton icon="unlink" label="解除关联" disabled={pending} onClick={()=>void change(note,incoming,false)}/>
-      </div>)}
+      {links.map(({note,incoming})=><NoteCard key={note.kind+note.id} {...note} open={()=>open(note)}
+        meta={<Badge>{kind==='requirement' && note.kind===kind ? incoming?'上级需求':'子需求' : names[note.kind]}</Badge>}
+        action={<IconButton icon="unlink" label="解除关联" disabled={pending} onClick={()=>void change(note,incoming,false)}/>}/>)}
       <div className="actions">{choices.map(k=><Button key={k} disabled={pending} variant="outline"
         onClick={()=>{setQuery('');setPick(pick===k?null:k);setError('');}}>
         {pick===k?'收起': '关联'+(k===kind?'子':'')+names[k]}</Button>)}</div>
