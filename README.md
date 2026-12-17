@@ -16,6 +16,28 @@ For an existing deployment, keep the same parent directory for the new checkout 
 - [sites-prompt.md](sites-prompt.md): complete nine-tool contract, including TSP identity, metadata and pagination.
 - [AGENTS.md](AGENTS.md): current engineering constraints.
 
+## DeepSeek Harness (DSH)
+
+Set `AGENT_MEMO_KEY` in DSH's credential store or the environment inherited by DSH. Use the raw value of Memo's `LOCAL_API_KEY` without the Bearer prefix. Keep secrets out of Git.
+
+With [DSH MCP Manager](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-manager) loaded, append this entry to the DSH loader patch (`cordis.patch.yml`). It preserves other MCP servers.
+
+```yaml
+- insert:
+    - id: mcp-server-agent-memo
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: agent_memo
+        transport: streamable-http
+        url: http://127.0.0.1:3182/mcp
+        headers:
+          Authorization: 'Bearer ${credential:AGENT_MEMO_KEY}'
+```
+
+Use loopback only when DSH and Memo share a network namespace. For a separate desktop, replace the URL with `https://<your-api-host>/mcp` routed to the API on port 3182. Port 3183 serves the admin console.
+
+Alternatively, add one server in DSH Settings → MCP using the same name, transport, URL and Authorization header. Configure it only once. Reload DSH, call `mcp__agent_memo__ping_local`, then run `search_notes` on that server with `{"kind":"project","query":"","offset":0}` to verify read access.
+
 ## Runtime
 
 Copy compose.env.example to .env; reuse existing LOCAL_API_KEY, choose independent SURREAL_PASS. Run from this directory:
