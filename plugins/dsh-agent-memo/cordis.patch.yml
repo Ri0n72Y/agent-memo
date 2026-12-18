@@ -1,0 +1,7 @@
+- insert:
+    - id: agent-memo
+      name: dsh-agent-memo
+      config:
+        url: http://127.0.0.1:3182
+        credential: AGENT_MEMO_KEY
+        graceSeconds: 60

@@ -1,0 +1,34 @@
+{
+  "name": "dsh-agent-memo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Session TSP drafts and memory for DeepSeek Harness",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": [
+        "./cordis.patch.yml"
+      ]
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ],
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "main": "./index.js",
+  "engines": {
+    "node": ">=24"
+  }
+}

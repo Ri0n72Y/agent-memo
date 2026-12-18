@@ -22,6 +22,8 @@ For an existing deployment, keep the same parent directory for the new checkout 
 
 Set `AGENT_MEMO_KEY` in DSH's credential store or the environment inherited by DSH. Use the raw value of Memo's `LOCAL_API_KEY` without the Bearer prefix. Keep secrets out of Git.
 
+For automatic registration, editable per-turn drafts and the session summary sidebar, install [dsh-agent-memo](plugins/dsh-agent-memo/README.md). Skip the manual entry below when using the plugin.
+
 With [DSH MCP Manager](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-manager) loaded, append this entry to the DSH loader patch (`cordis.patch.yml`). It preserves other MCP servers.
 
 ```yaml

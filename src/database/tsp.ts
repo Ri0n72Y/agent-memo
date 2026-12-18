@@ -42,13 +42,14 @@ export function createTsp(db:Database,state:WriteState,debug:DebugLog):TspServic
       if (Buffer.byteLength(original.summary, 'utf8') > maxTspSummaryBytes) throw new FileError(413, 'TSP summary exceeds 16 KiB; compress before writing.');
       return serialize(async () => {
         const previous = await bySession(original.sessionId, original.turn);
-        if (revision && (!previous || previous.turnId!==revision.turnId || previous.updatedAt!==revision.updatedAt))
+        if (revision === 'create' && previous) throw new FileError(409, '该轮已有经历，请先核对。');
+        if (revision && revision !== 'create' && (!previous || previous.turnId!==revision.turnId || previous.updatedAt!==revision.updatedAt))
           throw new FileError(409,'经历已更改，请重新读取。');
         if (!revision && previous?.source && original.source && previous.source !== original.source)
           throw new FileError(409, 'Source conflicts with the existing Turn; use a distinct Session ID.');
         // Reserve before the write: an uncertain outcome must never reuse an ID.
         const turnId = previous?.turnId ?? allocateTurnId();
-        const record = buildTurn(original, turnId, previous, undefined, !!revision);
+        const record = buildTurn(original, turnId, previous, undefined, !!revision && revision !== "create");
         // The shared writer owns both types of mutation. Validate all target
         // Tasks before persisting anything, even on an identical TSP retry.
         const statements:string[]=[];
