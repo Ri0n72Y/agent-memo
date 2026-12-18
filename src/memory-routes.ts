@@ -22,6 +22,11 @@ export function createTspRoutes(tsp: TspService, log: DebugLog = debug) {
   function logValidationFailure(result: { success: boolean }, c: Context<TspEnv>): void {
     if (!result.success) trace(c.get('requestId'))('http.validation_failed', { status: 400 });
   }
+  // Automatic writers must never silently upsert a human revision.
+  app.post('/tsp/create', zValidator('json', writeTspSchema), async c => {
+    const turnId = await tsp.write(c.req.valid('json'), trace(c.get('requestId')), 'create');
+    return c.json({ ok:true, turnId });
+  });
   app.post('/tsp/write', zValidator<typeof writeTspSchema, 'json', TspEnv, string, typeof logValidationFailure>('json', writeTspSchema, logValidationFailure), async c => {
     const turnId = await tsp.write(c.req.valid('json'), trace(c.get('requestId')));
     return c.json({ ok: true, turnId });
