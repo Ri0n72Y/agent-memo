@@ -23,9 +23,8 @@ services:
     build: .
     volumes:
       - type: bind
-        source: ./.agents/skills
-        target: /app/.agents/skills
-        read_only: true
+        source: ${SKILL_LIB_DIR:-../skill-lib}
+        target: /skill-lib
         bind:
           create_host_path: false
     environment:

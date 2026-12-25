@@ -11,7 +11,7 @@ import { FileError } from '../filesystem/types.ts';
 import { getSchema, writeTspSchema } from '../tsp/protocol.ts';
 import { getTaskSummarySchema, setTaskSummarySchema } from '../task-summary/protocol.ts';
 import { getShortMemorySchema, listTasksSchema, diarySchema } from '../short-memory/protocol.ts';
-import { getSkillSchema } from '../prompts/skill.ts';
+import { getSkillSchema, catalogSchema, installSkillSchema, installSkill } from '../prompts/skill.ts';
 import { getPrompt, taskPromptSchema } from '../prompts/service.ts';
 import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from '../plugins/notebook/protocol.ts';
 
@@ -25,7 +25,7 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
   const { $schema:_, ...json } = z.toJSONSchema(schema,{io:'input',target:'draft-7'});
   const spec:Tool = {
     name, description, inputSchema:{...json,type:'object'} as Tool['inputSchema'],
-    annotations:{readOnlyHint,openWorldHint:false,...(name==='delete_note'?{destructiveHint:true,idempotentHint:false}:{})},
+    annotations:{readOnlyHint,openWorldHint:name==='install_skill',...(name==='install_skill'?{destructiveHint:false,idempotentHint:false}:{}),...(name==='delete_note'?{destructiveHint:true,idempotentHint:false}:{})},
   };
   return {spec, execute:async (args:unknown) => {
     const input = schema.safeParse(args);
@@ -38,6 +38,8 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
 export function createMcp({tsp,tasks,catalog,short,notebook,health}:Services) {
   const tools = [
     tool('ping_local','Check the memory database.',z.strictObject({}),true,async()=>{await health();return {ok:true};}),
+    tool('get_skill_catalog','Generate Markdown project instructions for the selected local skills. Pass names in display order.',catalogSchema,true,async x=>(await getPrompt({name:'skill_catalog',...x})).prompt),
+    tool('install_skill','Install one SKILL.md in the local library. Supply exactly one of content (Markdown) or url (raw.githubusercontent.com SKILL.md). Existing files are never replaced.',installSkillSchema,false,installSkill),
     tool('get_skill','Read the local SKILL.md by the skill name in the project instructions.',getSkillSchema,true,async x=>(await getPrompt(x)).prompt),
     tool('get_prompt','Read the task_summary instructions before creating or compressing a Task.',taskPromptSchema,true,x=>getPrompt(x)),
     tool('get_tsp','Read by turnId, sessionId and turn, session page, or source/time range. Turn IDs are decimal strings.',getSchema,true,x=>tsp.get(x)),
@@ -65,7 +67,7 @@ export function createMcp({tsp,tasks,catalog,short,notebook,health}:Services) {
         const operation = tools.find(t=>t.spec.name===params.name);
         if (!operation) throw new FileError(400,'Unknown tool.');
         const result = await operation.execute(params.arguments ?? {});
-        return {content:[{type:'text',text:params.name==='get_skill' ? String(result) : JSON.stringify(result)}]};
+        return {content:[{type:'text',text:typeof result==='string' ? result : JSON.stringify(result)}]};
       } catch (err) {
         const text = err instanceof FileError ? err.status+' '+err.message : 'Operation failed. Verify state before retrying writes.';
         return {isError:true,content:[{type:'text',text}]};
