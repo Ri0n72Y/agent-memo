@@ -4,6 +4,8 @@
 
 Private, harness-independent memory service. Node.js 26, pnpm 12.26.0, TypeScript, Cordis 4.2 Alpha, Hono, Zod, Axios, SurrealDB 4.0.2 / SurrealKV. Sites only forwards authenticated HTTP; the service is the memory source of truth. This repository maintains the service independently. See [source history](ORIGIN.md).
 
+[Amadeus product direction (中文)](docs/amadeus.md) — product principles, requirements and a cross-task reuse example.
+
 [Standard MCP server](MCP.md) — connect an agent over Streamable HTTP at `/mcp` or launch the stdio adapter. Both use this service without a ChatGPT or Sites dependency.
 
 Start at the repository root with `pnpm install --frozen-lockfile` and `pnpm check`. Build with `pnpm build:admin` and `pnpm build:host`. These commands do not publish a release.
