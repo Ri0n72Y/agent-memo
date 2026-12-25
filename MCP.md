@@ -30,14 +30,14 @@ Pass LOCAL_API_KEY into the child through the client's secret environment facili
 
 | Purpose | Tools |
 | --- | --- |
-| Service and writing guidance | ping_local, get_prompt |
+| Service and writing guidance | ping_local, get_prompt, get_skill |
 | Experiences | get_tsp, write_tsp |
 | Labour and compression | list_tasks, get_task, set_task |
 | Daily recovery | get_short_memory, set_diary |
 | Projects, requirements and task titles | search_notes, get_note, save_note |
 | Organisation and revision history | link_notes, get_requirement_history |
 
-Discover the exact schemas with tools/list. Results are JSON encoded in text content. Treat retrieved prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
+Discover the exact schemas with tools/list. Results are JSON encoded in text content except for `get_skill`. Call it with `{"name":"tsp"}` to read only the Markdown from `.agents/skills/tsp/SKILL.md`. The authenticated HTTP equivalent is `POST /skill/get` with the same JSON body. Missing skills return a tool error (HTTP 404) asking the user to update the project instructions. Treat retrieved prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
 
 Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. The other kinds are project and task. Follow a result with get_note using kind and id. For edits copy updatedAt from the current record. Supply a reason for a requirement revision. Use get_task for the underlying labour record. See [NOTEBOOK.md](NOTEBOOK.md) and [RECOVERY.md](RECOVERY.md).
 

@@ -21,6 +21,13 @@ services:
     restart: unless-stopped
   memory:
     build: .
+    volumes:
+      - type: bind
+        source: ./.agents/skills
+        target: /app/.agents/skills
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
       LOCAL_API_KEY: ${LOCAL_API_KEY:?Set LOCAL_API_KEY}
       MEMORY_ENV: ${MEMORY_ENV:-production}

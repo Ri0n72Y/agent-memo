@@ -4,6 +4,8 @@
 
 Private, harness-independent memory service. Node.js 26, pnpm 12.26.0, TypeScript, Cordis 4.2 Alpha, Hono, Zod, Axios, SurrealDB 4.0.2 / SurrealKV. Sites only forwards authenticated HTTP; the service is the memory source of truth. This repository maintains the service independently. See [source history](ORIGIN.md).
 
+Project instructions list the available skills. Use `get_skill` with the listed name to read `.agents/skills/<name>/SKILL.md`. Compose mounts this directory read-only. Edit files manually on the host; the next call reads the current file.
+
 [Standard MCP server](MCP.md) — connect an agent over Streamable HTTP at `/mcp` or launch the stdio adapter. Both use this service without a ChatGPT or Sites dependency.
 
 Start at the repository root with `pnpm install --frozen-lockfile` and `pnpm check`. Build with `pnpm build:admin` and `pnpm build:host`. These commands do not publish a release.
@@ -15,7 +17,7 @@ For an existing deployment, keep the same parent directory for the new checkout 
 - [DEPLOYMENT.md](DEPLOYMENT.md): Docker Compose, migration from old JSON, restart, backup and cutover.
 - [LIVE-RUNTIME.md](LIVE-RUNTIME.md): Cordis composition, explicit live updates and immutable release boundaries.
 - [SHORT-MEMORY.md](SHORT-MEMORY.md): Task lazy compression, daily Diary and Short Memory, management panel and acceptance.
-- [sites-prompt.md](sites-prompt.md): complete nine-tool contract, including TSP identity, metadata and pagination.
+- [sites-prompt.md](sites-prompt.md): Sites forwarding contract, including TSP identity, metadata and pagination.
 - [AGENTS.md](AGENTS.md): current engineering constraints.
 
 ## DeepSeek Harness (DSH)
