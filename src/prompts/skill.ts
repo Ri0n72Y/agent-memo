@@ -45,14 +45,12 @@ export async function getSkill({ name }: z.infer<typeof getSkillSchema>) {
 }
 
 export async function skillCatalog({ names }: z.infer<typeof catalogSchema>) {
-  const lines = ['## Skills', '', '### Available skills', ''];
+  const lines = ['## Project Skills (Amadeus Memo: get_skill)', ''];
   for (const name of new Set(names)) {
     const info = metadata(await getSkill({ name }));
     if (info.name !== name) throw new FileError(422, `Skill name does not match directory: ${name}`);
     lines.push(`- ${name}: ${info.description}`);
   }
-  lines.push('', '### How to use skills', '',
-    'When a skill is named or its description matches the task, call Amadeus Memo get_skill({"name":"<name>"}) and follow the returned Markdown. Reuse instructions already in context. If missing, ask the user to update the project instructions.');
   return lines.join('\n');
 }
 
