@@ -28,12 +28,12 @@
   pnpm install --ignore-workspace
   pnpm check
 )
-dsh plugin --profile web add ./plugins/dsh-agent-memo
+dsh plugin --profile web add "link:$PWD/plugins/dsh-agent-memo"
 ```
 
 使用其他配置时将 `web` 替换为对应名称。上面的本地目录安装是 link：先在插件目录执行 `pnpm install`（会触发 `prepare`）再安装，DSH 不会替 link 目标自动执行构建。
 
-分发构建产物时，在插件目录执行 `pnpm pack`。将生成的 tgz 安装到已有运行时依赖的 DSH 配置中，例如 `dsh plugin --profile web add ./dsh-agent-memo-0.2.0.tgz`。包内已包含 Host、Client 和补丁，无需在目标机器编译源码。修改源码后重新构建并打包。
+分发构建产物时，在插件目录执行 `pnpm pack`。将生成的 tgz 安装到已有运行时依赖的 DSH 配置中，例如 `dsh plugin --profile web add "$PWD/dsh-agent-memo-0.2.0.tgz"`。包内已包含 Host、Client 和补丁，无需在目标机器编译源码。修改源码后重新构建并打包。
 
 本插件位于仓库子目录，不能将仓库根目录直接作为插件安装。
 
