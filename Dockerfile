@@ -15,7 +15,6 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 COPY src ./src
 COPY prompts ./prompts
-COPY .agents/skills ./.agents/skills
 COPY --from=build /app/dist/admin ./dist/admin
 COPY --from=build /app/dist/host ./dist/host
 COPY --from=build /app/dist/node/src ./dist/node/src
