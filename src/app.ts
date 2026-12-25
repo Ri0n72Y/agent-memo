@@ -12,7 +12,6 @@ import type { DebugLog } from './debug.ts';
 import type { TspService } from './tsp/service.ts';
 
 import type { TaskSummaryService } from './task-summary/service.ts';
-import { getSkill, getSkillSchema } from './prompts/skill.ts';
 import { getPrompt, getPromptSchema } from './prompts/service.ts';
 
 import { createMemoryRoutes, createTspRoutes } from './memory-routes.ts';
@@ -30,7 +29,7 @@ export function createApp(tsp: TspService, tasks: TaskSummaryService, token: str
     c.set('requestId', requestId);
     c.header('X-Request-Id', requestId);
     const started = performance.now();
-    const path = ['/health', '/mcp', '/tsp/write', '/tsp/create', '/tsp/get', '/task/set', '/task/get', '/prompt/get', '/skill/get', '/short-memory/get', '/diary/set', '/task/list',
+    const path = ['/health', '/mcp', '/tsp/write', '/tsp/create', '/tsp/get', '/task/set', '/task/get', '/prompt/get', '/short-memory/get', '/diary/set', '/task/list',
       '/notebook/search','/notebook/read','/notebook/history','/notebook/save','/notebook/delete','/notebook/link'].includes(c.req.path) ? c.req.path : '<unmatched>';
     const fields = { requestId, method: c.req.method, path };
     log('http.request', fields);
@@ -78,8 +77,6 @@ export function createApp(tsp: TspService, tasks: TaskSummaryService, token: str
 
   app.get('/health', async c => { await checkHealth(); return c.json({ ok: true }); });
   app.route('/', createTspRoutes(tsp, log));
-  app.post('/skill/get', zValidator<typeof getSkillSchema, 'json', AppEnv, string, typeof logValidationFailure>('json', getSkillSchema, logValidationFailure), async c =>
-    c.body(await getSkill(c.req.valid('json')), 200, { 'Content-Type': 'text/markdown; charset=UTF-8' }));
   app.post('/prompt/get', zValidator<typeof getPromptSchema, 'json', AppEnv, string, typeof logValidationFailure>('json', getPromptSchema, logValidationFailure), async c => {
     return c.json(await getPrompt(c.req.valid('json'), trace(c.get('requestId'))));
   });
