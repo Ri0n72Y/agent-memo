@@ -11,7 +11,7 @@ import { FileError } from '../filesystem/types.ts';
 import { getSchema, writeTspSchema } from '../tsp/protocol.ts';
 import { getTaskSummarySchema, setTaskSummarySchema } from '../task-summary/protocol.ts';
 import { getShortMemorySchema, listTasksSchema, diarySchema } from '../short-memory/protocol.ts';
-import { getSkillSchema, catalogSchema, installSkillSchema, installSkill } from '../prompts/skill.ts';
+import { getSkill, skillCatalog, getSkillSchema, catalogSchema, installSkillSchema, installSkill } from '../prompts/skill.ts';
 import { getPrompt, taskPromptSchema } from '../prompts/service.ts';
 import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from '../plugins/notebook/protocol.ts';
 
@@ -38,9 +38,9 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
 export function createMcp({tsp,tasks,catalog,short,notebook,health}:Services) {
   const tools = [
     tool('ping_local','Check the memory database.',z.strictObject({}),true,async()=>{await health();return {ok:true};}),
-    tool('get_skill_catalog','Generate Markdown project instructions for the selected local skills. Pass names in display order.',catalogSchema,true,async x=>(await getPrompt({name:'skill_catalog',...x})).prompt),
+    tool('get_skill_catalog','Generate Markdown project instructions for the selected local skills. Pass names in display order.',catalogSchema,true,skillCatalog),
     tool('install_skill','Install one SKILL.md in the local library. Supply exactly one of content (Markdown) or url (raw.githubusercontent.com SKILL.md). Existing files are never replaced.',installSkillSchema,false,installSkill),
-    tool('get_skill','Read the local SKILL.md by the skill name in the project instructions.',getSkillSchema,true,async x=>(await getPrompt(x)).prompt),
+    tool('get_skill','Read the local SKILL.md by the skill name in the project instructions.',getSkillSchema,true,getSkill),
     tool('get_prompt','Read the task_summary instructions before creating or compressing a Task.',taskPromptSchema,true,x=>getPrompt(x)),
     tool('get_tsp','Read by turnId, sessionId and turn, session page, or source/time range. Turn IDs are decimal strings.',getSchema,true,x=>tsp.get(x)),
     tool('write_tsp','Show a draft and obtain user approval before recording. Use a real stable sessionId and turn. Write a concise first-person note covering user expression, understanding, action and outcome. Include relevant taskIds. Reusing sessionId and turn revises the record.',writeTspSchema,false,async x=>({ok:true,turnId:await tsp.write(x)})),
