@@ -5,7 +5,8 @@ import { packageRoot } from './paths.ts';
 export const hostEntries={
   tsp:'src/plugins/tsp/index.ts',
   task:'src/plugins/task/index.ts',
-  notebook:'src/plugins/notebook/index.ts',
+  project:'src/plugins/project/index.ts',
+  requirement:'src/plugins/requirement/index.ts',
   catalog:'src/plugins/catalog.ts',
   'short-memory':'src/plugins/short-memory/index.ts',
   api:'src/plugins/api.ts',

@@ -3,7 +3,6 @@ import type { readRuntimeConfig,readDatabaseConfig } from '../config.ts';
 import type { Database } from '../database/surreal.ts';
 import type { WriteState } from '../database/write-state.ts';
 import type { TspService } from '../tsp/service.ts';
-import type { TaskSummaryService } from '../task-summary/service.ts';
 import type { Catalog } from '../database/catalog.ts';
 import type { ShortMemoryService } from '../short-memory/service.ts';
 
@@ -17,8 +16,9 @@ declare module '@deepseek-ai/cordis' {
     amadeusDatabase:Database;
     amadeusWriter:WriteState;
     amadeusTsp:TspService;
-    amadeusTasks:TaskSummaryService;
-    amadeusNotebook:import('../plugins/notebook/service.ts').Notebook;
+    amadeusTasks:ReturnType<typeof import("../database/tasks.ts").createTasks>;
+    amadeusProjects:ReturnType<typeof import('../database/projects.ts').createProjects>;
+    amadeusRequirements:ReturnType<typeof import('../database/requirements.ts').createRequirements>;
     amadeusCatalog:Catalog;
     amadeusShort:ShortMemoryService;
     amadeusApi:HttpHandler;

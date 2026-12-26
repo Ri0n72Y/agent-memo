@@ -19,16 +19,18 @@ import type { Diagnostics } from '../debug.ts';
 import { listTurnsSchema } from '../short-memory/protocol.ts';
 import { createMemoryRoutes, createTspRoutes } from '../memory-routes.ts';
 import type { TspService } from '../tsp/service.ts';
-import type { TaskSummaryService } from '../task-summary/service.ts';
+import { renameTaskSchema } from '../records/protocol.ts';
+import { setTaskSummarySchema } from '../task-summary/protocol.ts';
+type TaskSummaryService=ReturnType<typeof import('../database/tasks.ts').createTasks>;
 import type { ShortMemoryService } from '../short-memory/service.ts';
 import type { Catalog } from '../database/catalog.ts';
 
-import type { Notebook } from '../plugins/notebook/service.ts';
-import { createNotebookRoutes } from '../plugins/notebook/routes.ts';
+import type { RecordHandlers } from '../records/handlers.ts';
+import { createRecordRoutes } from '../records/routes.ts';
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-type MemoryPanel = { zone?:string; tsp: TspService; tasks: TaskSummaryService; short: ShortMemoryService; catalog: Catalog; notebook: Notebook };
+type MemoryPanel = { zone?:string; tsp: TspService; tasks: TaskSummaryService; short: ShortMemoryService; catalog: Catalog; records: RecordHandlers };
 
 // The admin app has its own listener, never mounted in the MCP API app.
 export async function createAdminApp(port: number, auth: AdminAuth, memory?: MemoryPanel, diagnostics:Diagnostics={debug,getDebugLogs}) {
@@ -67,7 +69,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
   };
   await readRelease();
   app.get('/client-plugins',async c=>c.json((await readRelease()).build));
-  for (const route of memory ? ['/', '/short', '/tsp', '/task', '/project', '/requirement', '/notebook', '/debug'] : ['/', '/debug']) {
+  for (const route of memory ? ['/', '/short', '/tsp', '/task', '/project', '/requirement', '/debug'] : ['/', '/debug']) {
     app.get(route, async c => {
       // HTML, import map and initial page graph come from one immutable snapshot.
       const {html,build}=await readRelease();
@@ -96,16 +98,22 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
     return c.json(diagnostics.getDebugLogs(c.req.query('instance'), after));
   });
   if (memory) {
-    app.route('/notebook', createNotebookRoutes(memory.notebook));
+    app.post('/memory/tasks/edit',zValidator('json',renameTaskSchema.or(setTaskSummarySchema)),async c=>{
+      const edit=c.req.valid('json');
+      if ('kind' in edit) await memory.tasks.rename(edit);
+      else await memory.tasks.set(edit);
+      return c.json({ok:true});
+    });
+    app.route('/memory', createRecordRoutes(memory.records));
     app.post('/memory/tsp/filters', async c => c.json(await memory.catalog.turnFilters()));
     app.post('/memory/days',zValidator('json',dailyPageSchema),async c=>{
       const page=await memory.short.listDays(c.req.valid('json'));
       const ids=new Set(page.days.flatMap(d=>d.tasks.map(t=>t.taskId)));
-      return c.json({...page,projects:await memory.notebook.projectsForTasks([...ids])});
+      return c.json({...page,projects:await memory.catalog.projectsForTasks([...ids])});
     });
     app.post('/memory/tasks/list', zValidator('json',listTasksSchema), async c=>{
       const page=await memory.catalog.listTasks(c.req.valid('json'));
-      const badges=await memory.notebook.projectsForTasks(page.records.map(t=>t.taskId));
+      const badges=await memory.catalog.projectsForTasks(page.records.map(t=>t.taskId));
       return c.json({...page,projects:badges});
     });
     app.post('/memory/tsp/list', zValidator('json', listTurnsSchema), async c => c.json(await memory.catalog.listTurns(c.req.valid('json'))));

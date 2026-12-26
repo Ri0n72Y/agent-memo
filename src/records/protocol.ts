@@ -12,12 +12,13 @@ export const searchSchema = z.strictObject({
 });
 export const readSchema = target;
 export const historySchema = z.strictObject({ id, offset: z.int().nonnegative() });
+export const renameTaskSchema=z.strictObject({ kind:z.literal('task'), id, title, previous:z.string().nullable() });
 export const saveSchema = z.union([
   z.strictObject({ kind:z.literal('project'), ...note, summary:prose }),
   z.strictObject({ kind:z.literal('project'), ...note, summary:prose, ...edit }),
   z.strictObject({ kind:z.literal('requirement'), ...note }),
   z.strictObject({ kind:z.literal('requirement'), ...note, ...edit, reason:z.string().trim().min(1).max(500) }),
-  z.strictObject({ kind:z.literal('task'), id, title, previous:z.string().nullable() }),
+  renameTaskSchema,
 ]);
 export const linkSchema = z.strictObject({
   from:target, to:target, attach:z.boolean(),

@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
-import { Picker } from '../../../admin/ui/notes.tsx';
-import type { PageProps } from '../../../admin/ui/pages/shared.tsx';
+import { Picker } from './notes.tsx';
+import type { PageProps } from './pages/shared.tsx';
 
 export function noteList(kind:'project'|'requirement') {
   return function NoteList({store,refresh}:PageProps) {

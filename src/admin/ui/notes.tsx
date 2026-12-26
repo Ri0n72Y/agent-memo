@@ -1,8 +1,8 @@
 import { DeleteNote } from './delete.tsx';
 import { NoteCard } from './records.tsx';
 import { useCallback, useState } from 'react';
-import type { Kind, Item, Detail, Target, Save, Link } from '../../plugins/notebook/protocol.ts';
-import type { Notebook } from '../../plugins/notebook/service.ts';
+import type { Kind, Item, Detail, Target, Save, Link } from '../../records/protocol.ts';
+import type { RecordHandlers } from '../../records/handlers.ts';
 import { post, useRead, HttpError } from './api.ts';
 import { cardAction, Dialog, IconButton, Alert, Badge, Button, Card, CardHeader, CardTitle, CardContent, Empty, Input, Textarea } from './components.tsx';
 import { ReadResult, Pagination, type PageProps } from './pages/shared.tsx';
@@ -20,7 +20,7 @@ export function Picker({kind,refresh,query,search,choose,exclude,create}:{
   kind:Kind;refresh:number;query:string;search:(query:string)=>void;choose:(item:Item)=>void;exclude?:string;create?:()=>void;
 }) {
   const [offset,setOffset] = useState(0);
-  const state = useRead(useCallback((signal:AbortSignal)=>post('/notebook/search',{kind,query,offset},signal),[kind,query,offset,refresh]));
+  const state = useRead(useCallback((signal:AbortSignal)=>post('/memory/search',{kind,query,offset},signal),[kind,query,offset,refresh]));
   return <div className="stack">
     <form className="actions" onSubmit={event=>{
       event.preventDefault();
@@ -54,7 +54,7 @@ export function NoteDialog({kind,id,store}:{kind:'project'|'requirement';id:stri
 export function Note({kind,id,store,edit}:Target & {store:Store;edit?:(title:string|null)=>React.ReactNode}) {
   const refresh=store(s=>s.refresh);
   const props={kind,id,store,refresh,open:navigate(store)};
-  const state=useRead(useCallback((signal:AbortSignal)=>post('/notebook/read',{kind,id},signal),[kind,id,refresh]));
+  const state=useRead(useCallback((signal:AbortSignal)=>post('/memory/read',{kind,id},signal),[kind,id,refresh]));
   return <ReadResult state={state}>{({record,links})=><div className="stack">
     {kind==='task' ? edit?.(record.title) : <Editor {...props} kind={kind} record={record}/>}
     <Relations {...props} links={links}/>
@@ -85,7 +85,7 @@ function Editor({record,kind,store,open}: {store:Store;record?:Detail;kind:Exclu
     const payload:Save = kind==='project' ? {kind,title,content,summary,...edit}
       : record ? {kind,title,content,id:record.id,updatedAt,reason} : {kind,title,content};
     try {
-      const result = await store.getState().writeNote(()=>post('/notebook/save',payload));
+      const result = await store.getState().writeNote(()=>post('/memory/save',payload));
       store.getState().draftNote(key,null);
       if (!record) open({kind,id:result.id});
     } catch(e) { setError(failure(e)); }
@@ -112,7 +112,7 @@ function Editor({record,kind,store,open}: {store:Store;record?:Detail;kind:Exclu
 }
 
 /** @summary Orient each reference once, even when added from the destination. */
-function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited<ReturnType<Notebook['read']>>['links']}) {
+function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited<ReturnType<RecordHandlers['read']>>['links']}) {
   const [pick,setPick] = useState<Kind|null>(null);
   const [query,setQuery] = useState('');
   const [error,setError] = useState('');
@@ -123,7 +123,7 @@ function Relations({kind,id,links,open,store,refresh}:NoteProps & {links:Awaited
     const other = {kind:note.kind,id:note.id};
     const payload:Link = incoming ? {from:other,to:here,attach} : {from:here,to:other,attach};
     try {
-      await store.getState().writeNote(()=>post('/notebook/link',payload));
+      await store.getState().writeNote(()=>post('/memory/link',payload));
     } catch(e) { setError(failure(e)); }
   }
   return <Card>
@@ -150,7 +150,7 @@ function History({id}:{id:string}) {
 
 function Versions({id}:{id:string}) {
   const [offset,setOffset] = useState(0);
-  const state = useRead(useCallback((signal:AbortSignal)=>post('/notebook/history',{id,offset},signal),[id,offset]));
+  const state = useRead(useCallback((signal:AbortSignal)=>post('/memory/history',{id,offset},signal),[id,offset]));
   return <ReadResult state={state}>{data=><>
     {!data.items.length && <Empty>暂无修订。</Empty>}
     {data.items.map(v=><Card key={v.revisedAt}><CardHeader><CardTitle>{v.title}</CardTitle>

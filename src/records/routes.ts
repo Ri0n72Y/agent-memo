@@ -1,11 +1,11 @@
-import { deleteSchema } from './delete.ts';
+import { deleteSchema } from '../database/delete.ts';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from './protocol.ts';
-import type { Notebook } from './service.ts';
+import type { RecordHandlers } from './handlers.ts';
 
 /** Mount behind the caller's authentication and request limits. */
-export function createNotebookRoutes(notes: Notebook) {
+export function createRecordRoutes(notes: RecordHandlers) {
   const app = new Hono();
   app.post('/search', zValidator('json', searchSchema), async c => c.json(await notes.search(c.req.valid('json'))));
   app.post('/read', zValidator('json', readSchema), async c => c.json(await notes.read(c.req.valid('json'))));

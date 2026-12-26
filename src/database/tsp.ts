@@ -116,3 +116,24 @@ export function createTsp(db:Database,state:WriteState,debug:DebugLog):TspServic
   };
   return tsp;
 }
+
+/** Plan reference cleanup inside the caller's serialized deletion transaction. */
+export async function planTurnDeletion(db:Database,uid:string,record:Record<string,unknown>,
+  vars:Record<string,unknown>,changes:string[]) {
+  const affected:{taskId:string;title:string|null;covered:boolean;blocked:boolean}[]=[];
+  const refs=await db.rows('SELECT '+taskFields+', title FROM task_summary WHERE $uid IN summarized OR $uid IN `new` ORDER BY taskId;',vars);
+  for(const [i,row] of refs.entries()){
+    const {title,...fields}=row as {title?:string};
+    const task=taskSummarySchema.parse(fields);
+    const next={...task,summarized:task.summarized.filter(x=>x!==uid),new:task.new.filter(x=>x!==uid)};
+    affected.push({taskId:task.taskId,title:title??null,covered:task.summarized.includes(uid),blocked:!taskSummarySchema.safeParse(next).success});
+    vars['task'+i]=task.taskId;
+    vars['refs'+i]={summarized:next.summarized,new:next.new};
+    changes.push('UPDATE type::record("task_summary",$task'+i+') MERGE $refs'+i+' RETURN NONE;');
+  }
+  // Keep the allocation floor even when the highest turn is deleted before restart.
+  if(typeof record.orderKey!=='string') throw new FileError(409,'Missing turn order key.');
+  vars.floor=record.orderKey;
+  changes.push('UPSERT memo_sequence:turn SET high=IF high=NONE OR high < $floor { $floor } ELSE { high } RETURN NONE;');
+  return {refs,affected};
+}

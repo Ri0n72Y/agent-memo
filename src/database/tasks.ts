@@ -1,3 +1,5 @@
+import { readRecord, writeReference } from './references.ts';
+import type { Save, Link } from '../records/protocol.ts';
 import { randomUUID } from 'node:crypto';
 import { FileError } from '../filesystem/types.ts';
 import type { DebugLog } from '../debug.ts';
@@ -10,7 +12,7 @@ import type { TaskSummaryService } from '../task-summary/service.ts';
 import { maxPage,checkSize,validateTurnRefs,taskFields,turnFields,batches,orderKey,decodeTurn } from './memory.ts';
 
 /** @summary Create Task operations using the same writer service as TSP and Diary. */
-export function createTasks(db:Database,state:WriteState,debug:DebugLog):TaskSummaryService {
+export function createTasks(db:Database,state:WriteState,debug:DebugLog) {
   const {serialize}=state;
   const tasks: TaskSummaryService = {
     async set(input, log = debug) {
@@ -75,5 +77,18 @@ export function createTasks(db:Database,state:WriteState,debug:DebugLog):TaskSum
       });
     },
   };
-  return tasks;
+  function rename(input:Extract<Save,{kind:'task'}>) {
+    return serialize(async()=>{
+      const {id,title}=input;
+      const old=await readRecord(db,input);
+        if (old?.title !== input.previous) throw new FileError(409,'标题已变更，请重新读取。');
+        await db.query('UPDATE type::record("task_summary",$uid) SET title=$caption RETURN NONE;', {uid:id,caption:title});
+        return {id};
+    });
+  }
+  function link(input:Link) {
+    if(input.from.kind!=='task'||input.to.kind==='task') throw new FileError(400,'无效的任务关联。');
+    return serialize(()=>writeReference(db,input));
+  }
+  return {...tasks,rename,link};
 }

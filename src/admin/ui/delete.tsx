@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import type { DeleteRequest } from '../../plugins/notebook/delete.ts';
-import type { Notebook } from '../../plugins/notebook/service.ts';
+import type { DeleteRequest } from '../../database/delete.ts';
+import type { RecordHandlers } from '../../records/handlers.ts';
 import type { PageProps } from './pages/shared.tsx';
 import { post } from './api.ts';
 import { Alert,Button,IconButton } from './components.tsx';
 
 const names={project:'工程',requirement:'需求',tsp:'经历',task:'任务',diary:'日记'};
-type Preview=Awaited<ReturnType<Notebook['remove']>>;
+type Preview=Awaited<ReturnType<RecordHandlers['remove']>>;
 
 /** Keep confirmation inside the existing dialog or diary card. */
 export function DeleteNote({kind,id,store}:Pick<DeleteRequest,'kind'|'id'> & Pick<PageProps,'store'>){
@@ -16,14 +16,14 @@ export function DeleteNote({kind,id,store}:Pick<DeleteRequest,'kind'|'id'> & Pic
   const busy=store(s=>s.pending)||reading;
   async function preview(){
     setReading(true);setError('');
-    try{setPlan(await post('/notebook/delete',{kind,id}));}
+    try{setPlan(await post('/memory/delete',{kind,id}));}
     catch{setError('无法读取删除影响，请刷新后再试。');}
     finally{setReading(false);}
   }
   async function confirm(confirmation:string){
     try{
       await store.getState().writeNote(async()=>{
-        const result=await post('/notebook/delete',{kind,id,confirmation});
+        const result=await post('/memory/delete',{kind,id,confirmation});
         if(!result.deleted) throw new Error();
       });
       store.getState().afterDelete(kind,id);

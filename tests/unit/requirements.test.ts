@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { linkSchema, saveSchema } from '../../src/plugins/notebook/protocol.ts';
-import { closesCycle } from '../../src/plugins/notebook/service.ts';
+import { linkSchema, saveSchema } from '../../src/records/protocol.ts';
+import { closesCycle } from '../../src/database/requirements.ts';
 
 test('Note edits require their own evidence and reject external workflow fields', () => {
   const id='00000000-0000-4000-8000-000000000001';

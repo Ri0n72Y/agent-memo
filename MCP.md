@@ -48,7 +48,7 @@ Inside the deployed Memory container, run `node dist/node/src/mcp/check.js`. Fro
 
 ## Sites HTTP adapter
 
-Sites can use the existing API Bearer credential and POST JSON directly. No MCP handshake or dashboard cookie is required. Both HTTP listeners use the same [schemas](src/plugins/notebook/protocol.ts) and handlers.
+Sites can use the existing API Bearer credential and POST JSON directly. No MCP handshake or dashboard cookie is required. Both HTTP listeners use the same [schemas](src/records/protocol.ts) and handlers.
 
 | Tool | POST path |
 | --- | --- |

@@ -22,9 +22,9 @@ try {
   if (ping.isError) throw new Error('Health check failed.');
   for (const kind of ['project','requirement']) {
     const result=await client.callTool({name:'search_notes',arguments:{kind,query:'',offset:0}});
-    if (result.isError) throw new Error('Notebook read failed.');
+    if (result.isError) throw new Error('Record read failed.');
   }
-  console.log('MCP PASS: stdio, HTTP, '+tools.length+' tools, health and notebook reads');
+  console.log('MCP PASS: stdio, HTTP, '+tools.length+' tools, health and records reads');
 } finally {
   await client.close();
 }
