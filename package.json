@@ -18,7 +18,7 @@
     "watch:shell": "vite build --watch --no-emptyOutDir",
     "build:host": "pnpm build:node && tsdown --config-loader native --config tsdown.host.config.ts",
     "build:node": "tsc -p tsconfig.node.json",
-    "test:integration": "pnpm build:admin && pnpm build:host && node --test dist/node/tests/integration/connector.test.js dist/node/tests/integration/live-runtime.test.js",
+    "test:integration": "pnpm build:admin && pnpm build:host && node --test dist/node/tests/integration/skill.test.js dist/node/tests/integration/connector.test.js dist/node/tests/integration/live-runtime.test.js",
     "acceptance:api": "node dist/node/src/check.js --disposable",
     "acceptance:short": "node dist/node/src/check-short.js --disposable"
   },
