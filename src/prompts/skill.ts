@@ -72,21 +72,23 @@ async function download(url: string) {
   }
 }
 
+async function ensureDirectory(path: string, message: string) {
+  await mkdir(path, { recursive: true });
+  if (await realpath(path) !== path) throw new FileError(403, message);
+}
+
 export async function installSkill(input: z.infer<typeof installSkillSchema>) {
   if (input.name) await getSkill({ name: input.name });
   const markdown = input.content ?? await download(input.url!);
   if (!markdown.trim() || markdown.includes('\0')) throw new FileError(422, 'Expected Markdown text.');
   const name = input.name ?? metadata(markdown).name;
   const dir = join(root, name);
-  await mkdir(root, { recursive: true });
-  if (await realpath(root) !== root) throw new FileError(403, 'Invalid skill library path.');
-  await mkdir(dir, { recursive: true });
-  if (await realpath(dir) !== dir) throw new FileError(403, 'Invalid skill directory.');
+  await ensureDirectory(root, 'Invalid skill library path.');
+  await ensureDirectory(dir, 'Invalid skill directory.');
   const target = join(dir, input.reference ?? 'SKILL.md');
   if (input.reference?.startsWith('references/')) {
     const refs = join(dir, 'references');
-    await mkdir(refs, { recursive: true });
-    if (await realpath(refs) !== refs) throw new FileError(403, 'Invalid references directory.');
+    await ensureDirectory(refs, 'Invalid references directory.');
   }
   const temp = join(dir, randomUUID());
   try {

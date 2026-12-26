@@ -79,6 +79,6 @@ HTTP adapters use authenticated `POST /skill/install` (201, `{name}`) and `POST 
 
 ### Markdown references
 
-For an installed skill, pass both name and reference to install_skill with one source, e.g. `{"name":"tdd","reference":"tests.md","content":"# Examples"}`. A raw GitHub URL ending in .md can replace content. Use the relative name from the skill (file.md or references/file.md, without ./). Files use ASCII letters, digits, underscores, dots and hyphens, starting with a letter, digit or underscore. SKILL.md is reserved. No front matter is needed for references.
+For an installed skill, pass both name and reference to install_skill with one source, e.g. `{"name":"tdd","reference":"tests.md","content":"# Examples"}`. A raw GitHub URL ending in .md can replace content. Use the relative name from the skill (file.md or references/file.md, without ./). Files use ASCII letters, digits, underscores, dots and hyphens, starting with a letter, digit or underscore. Only the skill root’s SKILL.md is reserved (case-insensitive). No front matter is needed for references.
 
 Call get_skill with `{"name":"tdd","reference":"tests.md"}` to read only this file. Both HTTP adapters pass reference unchanged. Installation returns {name, reference}. The main document and catalog stay unchanged.
