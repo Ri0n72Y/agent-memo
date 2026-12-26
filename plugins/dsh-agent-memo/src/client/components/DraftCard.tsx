@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Draft, SessionAction } from '../../protocol.js'
-
-type SessionCall = (request: SessionAction) => Promise<unknown>
-
-function isDraft(value: unknown): value is Draft {
-  return value !== null && typeof value === 'object'
-    && 'version' in value && typeof value.version === 'string'
-    && 'turn' in value && typeof value.turn === 'number'
-}
+import type { Draft } from '../../protocol.js'
+import { remember, submitDraft, type SessionCall } from '../draft.js'
 
 export function DraftCard({ draft, call, refresh }: {
   readonly draft: Draft
@@ -15,12 +8,13 @@ export function DraftCard({ draft, call, refresh }: {
   readonly refresh: () => Promise<void>
 }) {
   const [value, setValue] = useState(draft.summary)
-  const [version, setVersion] = useState(draft.version)
+  const [accepted, setAccepted] = useState(draft)
   const [editing, setEditing] = useState(draft.state === 'editing')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const local = useRef(false)
-  const localKey = 'memo:' + version
+  const localKey = 'memo:' + accepted.version
+  const tooLong = new TextEncoder().encode(value).length > 16384
 
   useEffect(() => {
     if (draft.state !== 'editing') return
@@ -38,7 +32,7 @@ export function DraftCard({ draft, call, refresh }: {
   useEffect(() => {
     if (local.current) return
     setValue(draft.summary)
-    setVersion(draft.version)
+    setAccepted(draft)
     setEditing(draft.state === 'editing')
   }, [draft.summary, draft.version, draft.state])
 
@@ -47,21 +41,12 @@ export function DraftCard({ draft, call, refresh }: {
     setBusy(true)
     setError('')
     try {
-      let currentVersion = version
-      if (action === 'edit' || (action === 'save' && value !== draft.summary)) {
-        const next = await call({ action: 'edit', turn: draft.turn, version: currentVersion, summary: value })
-        if (!isDraft(next)) throw new Error('Invalid draft response')
-        currentVersion = next.version
-        setVersion(currentVersion)
-        setEditing(true)
+      await submitDraft(call, accepted, action, value, next => {
         local.current = true
-        try { sessionStorage.setItem('memo:' + currentVersion, value) } catch { /* Optional local draft recovery. */ }
-      }
-      if (action !== 'edit') {
-        await call({ action, turn: draft.turn, version: currentVersion })
-        try { sessionStorage.removeItem('memo:' + currentVersion) } catch { /* Optional local draft recovery. */ }
-        local.current = false
-      }
+        setAccepted(next)
+        setEditing(true)
+      })
+      if (action !== 'edit') local.current = false
       await refresh()
     } catch {
       setError('操作未确认，请刷新核对草稿。')
@@ -88,14 +73,15 @@ export function DraftCard({ draft, call, refresh }: {
           onChange={event => {
             setValue(event.target.value)
             local.current = true
-            try { sessionStorage.setItem(localKey, event.target.value) } catch { /* Optional local draft recovery. */ }
+            remember(accepted.version, event.target.value)
           }}
         />
       : <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{value}</p>}
+    {tooLong && <p role="alert">正文超过 16,384 字节，请缩短后保存。</p>}
     {error && <p role="alert">{error}</p>}
     <div style={{ display: 'flex', gap: 8 }}>
       {!editing && <button type="button" onClick={() => void run('edit')} disabled={busy}>编辑</button>}
-      <button type="button" onClick={() => void run('save')} disabled={busy || draft.state === 'saving' || !value.trim()}>保存</button>
+      <button type="button" onClick={() => void run('save')} disabled={busy || draft.state === 'saving' || tooLong || !value.trim()}>保存</button>
       <button type="button" onClick={() => void run('discard')} disabled={busy || draft.state === 'saving'}>放弃草稿</button>
     </div>
   </article>

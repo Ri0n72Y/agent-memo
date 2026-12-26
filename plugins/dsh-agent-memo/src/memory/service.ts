@@ -144,6 +144,7 @@ export function memory(options: {
     if (!draft || draft.version !== request.version || draft.state === 'saving') throw new Error('Stale draft')
     if (request.action === 'discard') { replace(id, request.turn); return }
     if (request.action === 'edit') {
+      if (Buffer.byteLength(request.summary) > 16384) throw new Error('Draft too long')
       const next: Draft = { ...draft, state: 'editing', summary: request.summary, version: randomUUID() }
       replace(id, request.turn, next)
       return next

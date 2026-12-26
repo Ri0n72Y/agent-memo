@@ -122,3 +122,13 @@ test('missing model leaves a manual draft without automatically submitting raw i
   assert.equal(draft.summary,'')
   assert.equal(calls.length,0)
 })
+
+test('oversized edits preserve the last accepted draft and version', async t => {
+  const service = fixture(t).start()
+  await service.completed(id, 1, time, 'input')
+  const [draft] = (await service.handle(id, { action: 'list' })).drafts
+  const summary = '字'.repeat(5461) + 'a'
+  await assert.rejects(service.handle(id, { ...draft, action: 'edit', summary: summary + 'b' }))
+  const edited = await service.handle(id, { ...draft, action: 'edit', summary })
+  assert.equal(edited.summary, summary)
+})
