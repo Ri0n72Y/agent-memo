@@ -37,7 +37,7 @@ function ShortPageView({store,date,end,raw,order,refresh,onFilter,onOpen}: {
   return <div className="stack">
     <Card><CardContent><FieldGroup className="filter-fields">
       <Field className="range-field"><FieldLabel>日期范围</FieldLabel>
-        <DateRangeField from={date} to={end} placeholder="全部日期" onApply={(a,b)=>onFilter('date',a,b)}/></Field>
+        <DateRangeField from={date} to={end} placeholder="今天" onApply={(a,b)=>onFilter('date',a,b)}/></Field>
       <Field><FieldLabel htmlFor="short-raw">记忆来源</FieldLabel>
         <Select id="short-raw" value={raw ? 'true' : ''} onChange={e=>onFilter('raw',e.target.value)}><option value="">日记优先</option><option value="true">原始 TSP</option></Select></Field>
     </FieldGroup></CardContent></Card>

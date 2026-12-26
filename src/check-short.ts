@@ -139,6 +139,11 @@ assert.match(initialMarkdown.document,/set_diary/);
 await call('/diary/set',{date:yesterday,summary:'YESTERDAY DIARY'});
 await call('/diary/set',{date:today,summary:'TODAY DIARY'});
 // A diary without TSPs occupies one console slot. A mixed day must not occupy two.
+const todayPage = await admin.post('/memory/days',{order:'desc',raw:false});
+assert.equal(todayPage.status,200);
+assert.deepEqual(todayPage.data.days.map((d:{date:string})=>d.date),[today]);
+assert.equal(todayPage.data.days[0].summary,'TODAY DIARY');
+assert.equal(todayPage.data.next,undefined);
 const diaryDates = [2,4,5].map(offset=>shiftDay(before,-offset));
 for (const date of diaryDates) await call('/diary/set',{date,summary:'DIARY ONLY'});
 const windowDays = {from:diaryDates[2],to:today,order:'desc'};

@@ -70,13 +70,16 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
     });
   }
   async function listDays(input:DailyPage) {
-    const {page,next}=await catalog.populatedDays(input,zone);
-    const {raw}=input;
-    const days:DayMemory[]=[];
     const today=dateOf(Date.now());
+    const {raw,from,to,after}=input;
+    const todayOnly=!from && !to && !after;
+    const {page,next}=todayOnly
+      ? {page:[today],next:undefined}
+      : await catalog.populatedDays(input,zone);
+    const days:DayMemory[]=[];
     for(const date of page){
       const result=await readDays([{date,raw}],today,'json');
-      if(result.format==='json') days.push(...result.days.filter(d=>d.kind==='diary'||d.records.length));
+      if(result.format==='json') days.push(...result.days.filter(d=>todayOnly||d.kind==='diary'||d.records.length));
     }
     const ids=[...new Set(days.flatMap(d=>d.tasks.map(t=>t.taskId)))];
     const titles=ids.length ? await db.rows('SELECT taskId,title FROM task_summary WHERE taskId IN $ids;', {ids}) as {taskId:string;title?:string}[] : [];
