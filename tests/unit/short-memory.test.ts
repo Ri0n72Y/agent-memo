@@ -61,3 +61,13 @@ test('Console without dates reads only today in the memory zone, even on an empt
   assert.equal(page.next,undefined);
   assert.deepEqual(await memory.listDays(dailyPageSchema.parse({})),page);
 });
+
+test('A changed TSP advances the edit version even within one millisecond', () => {
+  const now='2026-12-08T16:00:00.000Z';
+  const input={sessionId:'session',turn:1,summary:'first'};
+  const first=buildTurn(input,'4194304',undefined,now);
+  const edit={...input,summary:'second'};
+  const next=buildTurn(edit,first.turnId,first,now);
+  assert.ok(next.updatedAt! > first.updatedAt!);
+  assert.equal(buildTurn(edit,next.turnId,next,now),next);
+});

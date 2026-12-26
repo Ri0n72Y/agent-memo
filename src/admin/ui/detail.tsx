@@ -11,7 +11,6 @@ import { TurnCard, turnOrigin, turnTime } from './records.tsx';
 import { displayTime } from './time.ts';
 import { useMemoryStore, taskView, activeTurnId, isTaskEditMode } from './store.ts';
 import type { TaskMode, TaskDraft, TspDraft } from './store.ts';
-import { useDraftStorageFailed } from './draft-storage.ts';
 
 const modeLabels: Record<TaskMode,string> = { recent:'摘要与新增经历', refs:'摘要与来源引用（按需读取）', history:'完整劳动记录', audit:'摘要与全部来源（审计）' };
 
@@ -26,18 +25,12 @@ function CopyJson({value}:{value:unknown}) {
   </div>;
 }
 
-/** @summary Report the degraded draft storage without implying database failure. */
-export function DraftStorageNotice() {
-  const failed=useDraftStorageFailed();
-  return failed ? <Alert>浏览器草稿存储不可用。本页仍可编辑和保存正式记录；未提交的修改仅保留在内存中，刷新或关闭页面可能丢失草稿或恢复旧版本。请先保存再刷新。</Alert> : null;
-}
-
 /** @summary Open the common TSP panel in the sole workspace dialog. */
 export function TspDialog() {
   const id=useMemoryStore(s=>s.detail?.id);
   const pending=useMemoryStore(s=>s.pending);
   const close=useMemoryStore(s=>s.closeDetail);
-  return <Dialog title="TSP" busy={pending} onClose={close}><DraftStorageNotice /><TspPanel />{id && <DeleteNote key={id} store={useMemoryStore} kind="tsp" id={id}/>}</Dialog>;
+  return <Dialog title="TSP" busy={pending} onClose={close}><TspPanel />{id && <DeleteNote key={id} store={useMemoryStore} kind="tsp" id={id}/>}</Dialog>;
 }
 
 /** @summary Connect the standalone or inline TSP editor to the same Zustand record and draft. */
@@ -95,7 +88,6 @@ export function TaskDialog() {
   const task=s.task ? taskView(s.task,s.turns,s.mode) : null;
   const canEdit=isTaskEditMode(s.mode) && task?.summary!==undefined && task.summarized!==undefined && task.new!==undefined;
   return <Dialog title="任务" className="task-dialog" busy={s.pending} onClose={s.closeDetail}>
-    <DraftStorageNotice />
     <Note store={useMemoryStore} kind="task" id={id} edit={title=><>
       {!draft && <div className="record-header"><h3>{title || '未命名任务'}</h3>
         <div className="actions">{canEdit && <IconButton icon="edit" label="编辑任务" disabled={s.pending} onClick={()=>s.editTask(title)}/>}

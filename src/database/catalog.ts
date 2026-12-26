@@ -31,7 +31,7 @@ const taskIndexFields = 'taskId, summarized, `new`';
 const taskIndexSchema = projectedTaskSchema.pick({taskId:true,summarized:true,new:true}).required();
 type TaskIndex = Pick<TaskSummary,'taskId'|'summarized'|'new'>;
 
-export function createCatalog(db: Database) {
+export function createCatalog(db: Database, revision?:()=>number) {
   /** @summary Read distinct metadata labels across all TSPs, without fetching prose. */
   async function turnFilters() {
     const rows=await db.rows('SELECT source FROM tsp WHERE source != NONE AND source != NULL GROUP BY source;');
@@ -81,7 +81,10 @@ export function createCatalog(db: Database) {
     return { records: await withTimeRanges(records), nextAfterTaskId: more ? records.at(-1)!.taskId : null };
   }
   /** @summary Sort the derived Task time index before loading the selected page of summaries. */
-  async function tasksByTime(order:SortOrder,limit:number,after?:string) {
+  // Cache only the derived order, never Task prose. A writer completion
+  // invalidates the snapshot, including writes whose outcome was uncertain.
+  let cached: {version:number; index:Awaited<ReturnType<typeof buildTimeIndex>>} | undefined;
+  async function buildTimeIndex() {
     const index: {taskId:string;timeRange:ReturnType<typeof taskTimeRange>}[]=[];
     let cursor:string|undefined;
     while(true) {
@@ -93,8 +96,13 @@ export function createCatalog(db: Database) {
       if(rows.length<20) break;
       cursor=refs.at(-1)!.taskId;
     }
-    const sign=order==='asc'?1:-1;
-    index.sort((a,b)=>sign*((a.timeRange.end??'').localeCompare(b.timeRange.end??'') || a.taskId.localeCompare(b.taskId)));
+    return index.sort((a,b)=>(a.timeRange.end??'').localeCompare(b.timeRange.end??'') || a.taskId.localeCompare(b.taskId));
+  }
+  async function tasksByTime(order:SortOrder,limit:number,after?:string) {
+    const version=revision?.();
+    const sorted=version!==undefined && cached?.version===version ? cached.index : await buildTimeIndex();
+    if(version!==undefined && revision?.()===version) cached={version,index:sorted};
+    const index=order==='asc'?sorted:sorted.toReversed();
     const offset=after?index.findIndex(task=>task.taskId===after)+1:0;
     if(after && !offset) throw new FileError(400,'Task cursor no longer exists; reset pagination.');
     const page=index.slice(offset,offset+limit+1);

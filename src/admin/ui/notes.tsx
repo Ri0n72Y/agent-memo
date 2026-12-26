@@ -91,7 +91,13 @@ function Editor({record,kind,store,open}: {store:Store;record?:Detail;kind:Exclu
     } catch(e) { setError(failure(e)); }
   }
   return <form className="stack" onSubmit={e=>{e.preventDefault();void save();}}>
-    {stale && <Alert>原文已更新。请复制需要保留的草稿后放弃旧稿，再根据上方最新内容编辑。</Alert>}
+    {stale && <>
+      <Alert>原文已更新。请对照最新内容，复制要保留的修改后再放弃旧稿。</Alert>
+      <section><h3>当前版本 · {record.title}</h3>
+        {record.summary && <p>{record.summary}</p>}
+        <pre>{record.content}</pre>
+      </section>
+    </>}
     <label>标题<Input required maxLength={120} value={draft.title} disabled={pending} onChange={e=>set({...draft,title:e.target.value})}/></label>
     {kind==='project' && <label>工程摘要<Textarea required maxLength={32000} rows={3} disabled={pending}
       value={draft.summary} onChange={e=>set({...draft,summary:e.target.value})}/></label>}

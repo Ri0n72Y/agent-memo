@@ -15,12 +15,16 @@ export const draftStorage: StateStorage = {
     }
   },
   setItem(name, value) {
-    if (useDraftStorageFailed.getState()) return;
-    try { sessionStorage.setItem(name, value); }
-    catch { useDraftStorageFailed.setState(true, true); }
+    try {
+      sessionStorage.setItem(name, value);
+      useDraftStorageFailed.setState(false, true);
+    } catch {
+      useDraftStorageFailed.setState(true, true);
+      // A stale snapshot could resurrect a discarded or submitted draft.
+      try { sessionStorage.removeItem(name); } catch { /* Storage is unavailable. */ }
+    }
   },
   removeItem(name) {
-    if (useDraftStorageFailed.getState()) return;
     try { sessionStorage.removeItem(name); }
     catch { useDraftStorageFailed.setState(true, true); }
   },

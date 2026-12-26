@@ -65,8 +65,9 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     echo "Usage: bash ops/publish.sh (stopped release); use ops/reload.sh for live updates." >&2
     exit 2
   fi
-  running=$(docker ps -q --filter label=com.docker.compose.project=amadeus-memory --filter label=com.docker.compose.service=memory)
-  if [[ -n "$running" ]]; then
+  running=$(docker ps -q --filter label=com.docker.compose.project=agent-memo --filter label=com.docker.compose.service=memory)
+  legacy=$(docker ps -q --filter label=com.docker.compose.project=amadeus-memory --filter label=com.docker.compose.service=memory)
+  if [[ -n "$running$legacy" ]]; then
     echo "Memory is running; use ops/reload.sh or stop Memory for a full release." >&2
     exit 1
   fi

@@ -1,3 +1,4 @@
+import { useDraftStorageFailed } from './draft-storage.ts';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { useEffect, useId, useRef } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -50,6 +51,12 @@ export function Separator() { return <hr data-slot="separator" />; }
 export function Skeleton() { return <div data-slot="skeleton" role="status">读取中…</div>; }
 
 /** @summary Single modal content with native inert backdrop, no light dismiss, and explicit close. */
+/** @summary Report the degraded draft storage without implying database failure. */
+export function DraftStorageNotice() {
+  const failed=useDraftStorageFailed();
+  return failed ? <Alert>浏览器草稿存储不可用。本页仍可编辑和保存正式记录；未提交的修改仅保留在内存中，刷新或关闭页面可能丢失草稿或恢复旧版本。请先保存再刷新。</Alert> : null;
+}
+
 export function Dialog({ title, busy, onClose, children, className }: { title: string; busy: boolean; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -63,7 +70,7 @@ export function Dialog({ title, busy, onClose, children, className }: { title: s
       <h2 id={titleId} data-slot="dialog-title">{title}</h2>
       <IconButton variant="ghost" icon="cancel" label="关闭弹窗" disabled={busy} onClick={onClose}/>
     </header>
-    <div data-slot="dialog-content" className="dialog-content">{children}</div>
+    <div data-slot="dialog-content" className="dialog-content"><DraftStorageNotice />{children}</div>
   </dialog>;
 }
 

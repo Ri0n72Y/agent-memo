@@ -1,3 +1,4 @@
+import { DraftStorageNotice } from './components.tsx';
 import { NoteDialog } from './notes.tsx';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
@@ -9,7 +10,7 @@ import { pageRegistry } from './page-plugin.ts';
 import { clientLoader } from './client-loader.ts';
 import { PageOutlet } from './page-outlet.tsx';
 import { Alert, IconButton, Skeleton } from './components.tsx';
-import { TaskDialog, TspDialog, DraftStorageNotice } from './detail.tsx';
+import { TaskDialog, TspDialog } from './detail.tsx';
 import { useMemoryStore } from './store.ts';
 import './styles.css';
 
