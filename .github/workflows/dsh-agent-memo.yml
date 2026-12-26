@@ -1,0 +1,27 @@
+name: DSH Agent Memo
+on:
+  pull_request:
+    paths:
+      - 'plugins/dsh-agent-memo/**'
+      - '.github/workflows/dsh-agent-memo.yml'
+  push:
+    branches: [main]
+    paths: ['plugins/dsh-agent-memo/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: plugins/dsh-agent-memo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
