@@ -163,3 +163,27 @@ test('an old empty read cannot replace the history after save', async t => {
   const view=await service.handle(id,{action:'list'})
   assert.equal(view.records[0]?.summary,'saved')
 })
+
+test('late history from a prior save cannot overwrite a newer session summary', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'memo-order-'))
+  const db=journal(dir)
+  const old=Promise.withResolvers<unknown>()
+  const records:TspRecord[]=[]
+  let reads=0
+  const service=memory({db,delay:10000,generate:async(_,__,text)=>text.trim(),
+    post:async <T>(path:'/tsp/get'|'/tsp/create',body:Record<string,unknown>):Promise<T>=>{
+      if(path==='/tsp/get') return (++reads===1 ? await old.promise : {records:[...records],nextBeforeTurn:null}) as T
+      const turnId=String(records.length+1)
+      records.push({...body,turnId} as TspRecord)
+      return {ok:true,turnId} as T
+    }})
+  t.after(()=>{service.close();rmSync(dir,{recursive:true,force:true})})
+  for(const turn of [1,2]){
+    await service.completed(id,turn,time,'entry '+turn,{provider:'test',model:'test'})
+    await service.handle(id,{...db.read(id).drafts[0],action:'save'})
+  }
+  await new Promise(resolve=>setImmediate(resolve))
+  old.resolve({records:records.slice(0,1),nextBeforeTurn:null})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.match((await service.handle(id,{action:'list'})).summary??'',/2 entry 2/)
+})

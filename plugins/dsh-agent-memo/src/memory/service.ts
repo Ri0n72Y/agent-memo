@@ -61,14 +61,15 @@ export function memory(options: {
   async function refresh(id: string, records: readonly TspRecord[]): Promise<void> {
     const row = db.read(id)
     const digest = digestOf(records)
-    if (row.digest === digest || closed) return
+    if (closed || cache.get(id)?.records !== records) return
     if (!row.model) throw new Error('No model for this Session')
     const active = jobs.get(id)
     if (active) {
       await active
-      if (!closed) await refresh(id, await history(post, id))
+      if (!closed) await refresh(id, await read(id))
       return
     }
+    if (row.digest === digest) return
     const task = (async () => {
       const prefix = records.slice(0, row.count ?? 0)
       const reuse = row.digest === digestOf(prefix) && prefix.length === row.count
@@ -83,7 +84,7 @@ export function memory(options: {
         batch += '\n' + record.turn + ' ' + record.summary
       }
       if (batch) await flush()
-      if (!closed) db.write({ ...db.read(id), digest, summary, count: records.length })
+      if (!closed && cache.get(id)?.records === records) db.write({ ...db.read(id), digest, summary, count: records.length })
     })()
     jobs.set(id, task)
     try {
