@@ -12,7 +12,7 @@ import { Config } from './config.js'
 export { Config } from './config.js'
 import { registerMemo } from './mcp.js'
 import { createGenerator } from './tsp/generate.js'
-import { journal } from './memory/journal.js'
+import { claimJournal, journal } from './memory/journal.js'
 import { memory } from './memory/service.js'
 import { registerRoute } from './session/route.js'
 import { registerEvents } from './session/events.js'
@@ -35,13 +35,17 @@ export function apply(ctx: Context, config: Config): void {
     AbortSignal.any([lifetime.signal, AbortSignal.timeout(milliseconds)])
   const warn = (): void => ctx.logger.warn('Memo operation failed. Check credentials, model and sidebar drafts.')
 
-  const post = registerMemo(ctx, config, api, signal)
-  const generate = createGenerator(ctx, signal)
-  const service = memory({ db: journal(root), post, generate, delay, notify: warn })
+  const release = claimJournal(root)
+  let service: ReturnType<typeof memory> | undefined
   ctx.effect(() => () => {
     lifetime.abort()
-    service.close()
+    service?.close()
+    release()
   }, 'dsh-agent-memo: lifetime')
+
+  const post = registerMemo(ctx, config, api, signal)
+  const generate = createGenerator(ctx, signal)
+  service = memory({ db: journal(root), post, generate, delay, notify: warn })
 
   registerRoute(ctx, service)
   registerEvents(ctx, service, warn)

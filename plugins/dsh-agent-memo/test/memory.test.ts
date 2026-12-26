@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {memory} from '../lib/memory/service.js'
-import {journal} from '../lib/memory/journal.js'
+import {claimJournal,journal} from '../lib/memory/journal.js'
 import {turnText} from '../lib/session/turn-text.js'
 import {history} from '../lib/tsp/history.js'
 import type { TestContext } from 'node:test'
@@ -131,4 +131,35 @@ test('oversized edits preserve the last accepted draft and version', async t => 
   await assert.rejects(service.handle(id, { ...draft, action: 'edit', summary: summary + 'b' }))
   const edited = await service.handle(id, { ...draft, action: 'edit', summary })
   assert.equal(edited.summary, summary)
+})
+
+test('another Host cannot recover drafts until their writer releases the directory', t => {
+  const dir=mkdtempSync(join(tmpdir(),'memo-owner-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const release=claimJournal(dir)
+  try { assert.throws(()=>claimJournal(dir), /separate directory/) }
+  finally { release() }
+  claimJournal(dir)()
+})
+
+test('an old empty read cannot replace the history after save', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'memo-read-'))
+  const db=journal(dir)
+  const old=Promise.withResolvers<unknown>()
+  const fresh=Promise.withResolvers<unknown>()
+  let reads=0
+  const service=memory({db,delay:10000,generate:async()=> 'saved',
+    post:async <T>(path: '/tsp/get' | '/tsp/create'):Promise<T> => {
+      if(path==='/tsp/create') return {ok:true,turnId:'1'} as T
+      return await (++reads===1 ? old.promise : fresh.promise) as T
+    }})
+  t.after(()=>{service.close();rmSync(dir,{recursive:true,force:true})})
+  await service.completed(id,1,time,'input',{provider:'test',model:'test'})
+  const pending=service.handle(id,{action:'list'})
+  await service.handle(id,{...db.read(id).drafts[0],action:'save'})
+  old.resolve({records:[],nextBeforeTurn:null})
+  await pending
+  fresh.resolve({records:[{sessionId:id,turn:1,turnId:'1',summary:'saved'}],nextBeforeTurn:null})
+  const view=await service.handle(id,{action:'list'})
+  assert.equal(view.records[0]?.summary,'saved')
 })

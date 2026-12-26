@@ -17,6 +17,7 @@ export function memory(options: {
   const { db, post, generate, delay, notify = () => undefined } = options
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   const cache = new Map<string, { readonly records: TspRecord[]; readonly until: number }>()
+  const reads = new Map<string, Promise<TspRecord[]>>()
   const jobs = new Map<string, Promise<void>>()
   let closed = false
   const key = (id: string, turn: number): string => id + ':' + turn
@@ -26,12 +27,19 @@ export function memory(options: {
   async function read(id: string, force = false): Promise<TspRecord[]> {
     const entry = cache.get(id)
     if (!force && entry && entry.until > Date.now()) return entry.records
-    const records = await history(post, id)
-    if (!closed && cache.get(id) === entry) {
+    const pending = reads.get(id)
+    if (!force && pending) return pending
+    const request = history(post, id)
+    reads.set(id, request)
+    try {
+      const records = await request
+      if (closed || reads.get(id) !== request) return records
       for (const [cachedId, value] of cache) if (value.until <= Date.now()) cache.delete(cachedId)
       cache.set(id, { records, until: Date.now() + 30000 })
+      return records
+    } finally {
+      if (reads.get(id) === request) reads.delete(id)
     }
-    return records
   }
 
   function replace(id: string, turn: number, draft?: Draft): void {
@@ -102,11 +110,12 @@ export function memory(options: {
       if (!result.ok || !result.turnId) throw new Error('Unconfirmed TSP write')
       replace(id, turn)
     } catch (error) {
-      cache.delete(id)
       replace(id, turn, { ...draft, state: 'check' })
       throw error
+    } finally {
+      cache.delete(id)
+      reads.delete(id)
     }
-    cache.delete(id)
     void read(id).then(records => refresh(id, records)).catch(notify)
   }
 

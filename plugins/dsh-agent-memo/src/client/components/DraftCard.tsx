@@ -13,6 +13,7 @@ export function DraftCard({ draft, call, refresh }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const local = useRef(false)
+  const [uncertain, setUncertain] = useState(false)
   const localKey = 'memo:' + accepted.version
   const tooLong = new TextEncoder().encode(value).length > 16384
 
@@ -30,15 +31,25 @@ export function DraftCard({ draft, call, refresh }: {
   }, [localKey, draft.state])
 
   useEffect(() => {
-    if (local.current) return
+    if (local.current) {
+      // A lost edit response can leave the Host one version ahead.
+      if (uncertain && !busy && draft.version !== accepted.version && draft.summary === value) {
+        remember(draft.version, value)
+        remember(accepted.version)
+        setUncertain(false)
+        setAccepted(draft)
+      }
+      return
+    }
     setValue(draft.summary)
     setAccepted(draft)
     setEditing(draft.state === 'editing')
-  }, [draft.summary, draft.version, draft.state])
+  }, [draft, busy, accepted.version, value, uncertain])
 
   async function run(action: 'edit' | 'save' | 'discard'): Promise<void> {
     if (busy) return
     setBusy(true)
+    setUncertain(false)
     setError('')
     try {
       await submitDraft(call, accepted, action, value, next => {
@@ -49,7 +60,9 @@ export function DraftCard({ draft, call, refresh }: {
       if (action !== 'edit') local.current = false
       await refresh()
     } catch {
-      setError('操作未确认，请刷新核对草稿。')
+      setUncertain(true)
+      setError('操作未确认，请核对草稿后重试。')
+      await refresh()
     } finally {
       setBusy(false)
     }
@@ -78,6 +91,16 @@ export function DraftCard({ draft, call, refresh }: {
         />
       : <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{value}</p>}
     {tooLong && <p role="alert">正文超过 16,384 字节，请缩短后保存。</p>}
+    {uncertain && draft.version !== accepted.version && draft.summary !== value && <section>
+      <p>当前版本</p><pre>{draft.summary}</pre>
+      <button type="button" disabled={busy} onClick={() => {
+        remember(accepted.version)
+        remember(draft.version, value)
+        setAccepted(draft)
+        setUncertain(false)
+        setError('')
+      }}>保留输入，基于当前版本继续编辑</button>
+    </section>}
     {error && <p role="alert">{error}</p>}
     <div style={{ display: 'flex', gap: 8 }}>
       {!editing && <button type="button" onClick={() => void run('edit')} disabled={busy}>编辑</button>}
