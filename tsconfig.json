@@ -17,6 +17,7 @@
   "include": [
     "src/**/*.ts",
     "tests/**/*.ts",
+    "packages/module-report/**/*.ts",
     "src/**/*.tsx",
     "vite.config.ts",
     "tsdown.config.ts",
