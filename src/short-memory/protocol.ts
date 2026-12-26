@@ -44,6 +44,6 @@ export type ListTurns = z.infer<typeof listTurnsSchema>;
 /** Console-only cursor over populated local calendar days. */
 export const dailyPageSchema = z.strictObject({
   from:daySchema.optional(), to:daySchema.optional(), after:daySchema.optional(),
-  order:sortOrder, raw:z.boolean(),
+  order:sortOrder.default('desc'), raw:z.boolean().default(false),
 }).refine(q=>!q.from || !q.to || q.from<=q.to);
 export type DailyPage = z.infer<typeof dailyPageSchema>;

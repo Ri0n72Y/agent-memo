@@ -8,9 +8,12 @@ import { eventTime } from '../tsp/time.ts';
 import { taskTimeRange } from '../task-summary/time.ts';
 import type { TaskSummary } from '../task-summary/protocol.ts';
 import { listTasksSchema, listTurnsSchema } from '../short-memory/protocol.ts';
-import type { ListTasks, ListTurns, SortOrder } from '../short-memory/protocol.ts';
+import { createDayKey, dayStart, shiftDay } from '../short-memory/dates.ts';
+import type { DailyPage, ListTasks, ListTurns, SortOrder } from '../short-memory/protocol.ts';
 import { diarySchema } from '../short-memory/protocol.ts';
 
+// SurrealDB 4 JSON RPC may otherwise encode a calendar date as UTC midnight.
+const diaryDate = '<string> (<date> date) AS date';
 const listedTask = taskSummarySchema.safeExtend({ title:storedRecordSchema.shape.summary.nullish() });
 const maxBytes = 4 * 1024 * 1024;
 function bounded<T>(rows: T[], limit: number) {
@@ -28,7 +31,7 @@ const taskIndexFields = 'taskId, summarized, `new`';
 const taskIndexSchema = projectedTaskSchema.pick({taskId:true,summarized:true,new:true}).required();
 type TaskIndex = Pick<TaskSummary,'taskId'|'summarized'|'new'>;
 
-export function createCatalog(db: Database) {
+export function createCatalog(db: Database, revision?:()=>number) {
   /** @summary Read distinct metadata labels across all TSPs, without fetching prose. */
   async function turnFilters() {
     const rows=await db.rows('SELECT source FROM tsp WHERE source != NONE AND source != NULL GROUP BY source;');
@@ -78,7 +81,10 @@ export function createCatalog(db: Database) {
     return { records: await withTimeRanges(records), nextAfterTaskId: more ? records.at(-1)!.taskId : null };
   }
   /** @summary Sort the derived Task time index before loading the selected page of summaries. */
-  async function tasksByTime(order:SortOrder,limit:number,after?:string) {
+  // Cache only the derived order, never Task prose. A writer completion
+  // invalidates the snapshot, including writes whose outcome was uncertain.
+  let cached: {version:number; index:Awaited<ReturnType<typeof buildTimeIndex>>} | undefined;
+  async function buildTimeIndex() {
     const index: {taskId:string;timeRange:ReturnType<typeof taskTimeRange>}[]=[];
     let cursor:string|undefined;
     while(true) {
@@ -90,8 +96,13 @@ export function createCatalog(db: Database) {
       if(rows.length<20) break;
       cursor=refs.at(-1)!.taskId;
     }
-    const sign=order==='asc'?1:-1;
-    index.sort((a,b)=>sign*((a.timeRange.end??'').localeCompare(b.timeRange.end??'') || a.taskId.localeCompare(b.taskId)));
+    return index.sort((a,b)=>(a.timeRange.end??'').localeCompare(b.timeRange.end??'') || a.taskId.localeCompare(b.taskId));
+  }
+  async function tasksByTime(order:SortOrder,limit:number,after?:string) {
+    const version=revision?.();
+    const sorted=version!==undefined && cached?.version===version ? cached.index : await buildTimeIndex();
+    if(version!==undefined && revision?.()===version) cached={version,index:sorted};
+    const index=order==='asc'?sorted:sorted.toReversed();
     const offset=after?index.findIndex(task=>task.taskId===after)+1:0;
     if(after && !offset) throw new FileError(400,'Task cursor no longer exists; reset pagination.');
     const page=index.slice(offset,offset+limit+1);
@@ -164,9 +175,7 @@ export function createCatalog(db: Database) {
     const diaries = [];
     let bytes = 0;
     for (const group of batches(dates, 20)) {
-      // SurrealDB 4's JSON RPC can serialize a calendar date as UTC midnight.
-      // Project it as a plain date string before applying the public schema.
-      const rows = await db.rows('SELECT <string> (<date> date) AS date, summary FROM diary WHERE date IN $dates;', {dates:group});
+      const rows = await db.rows('SELECT ' + diaryDate + ', summary FROM diary WHERE date IN $dates;', {dates:group});
       for (const row of rows) {
         const diary = diarySchema.parse(row);
         bytes += Buffer.byteLength(JSON.stringify(diary));
@@ -191,6 +200,40 @@ export function createCatalog(db: Database) {
       taskId:task.taskId,timeRange:task.timeRange,turnIds:taskRefs(task),
     })).sort((a,b)=>a.taskId.localeCompare(b.taskId));
   }
-  return { turnFilters, listTurns, listTasks, rangeOrigins, turnsByIds, diariesForDates, tasksForTurns };
+  /** Select dates before fetching prose. Gaps never consume a page slot. */
+  async function populatedDays({from,to,after,order,raw}:DailyPage, zone:string) {
+    const dateOf=createDayKey(zone);
+    const pageSize=5;
+    const descending=order==='desc';
+    const start=after && !descending && (!from || after>=from) ? shiftDay(after,1) : from;
+    const end=after && descending && (!to || after<=to) ? shiftDay(after,-1) : to;
+    let lower=start && dayStart(start,zone);
+    let upper=end && dayStart(shiftDay(end,1),zone);
+    const dates=new Set<string>();
+    // Bound timestamp transfer even for long histories. A full batch can
+    // skip the rest of its final day because only distinct dates matter.
+    while(dates.size<=pageSize){
+      const where=timeCondition(lower,upper);
+      const times=await db.rows('SELECT '+effectiveTime+' AS instant FROM tsp'+(where?' WHERE '+where:'')+
+        ' ORDER BY instant '+(descending?'DESC':'ASC')+' LIMIT 128;',
+        {...(lower && {from:lower}),...(upper && {to:upper})}) as {instant:number}[];
+      for(const t of times) dates.add(dateOf(t.instant));
+      if(times.length<128) break;
+      const last=dateOf(times.at(-1)!.instant);
+      if(descending) upper=dayStart(last,zone);
+      else lower=dayStart(shiftDay(last,1),zone);
+    }
+    if(!raw){
+      const diaries=await db.rows('SELECT '+diaryDate+' FROM diary WHERE date >= $start AND date <= $end ORDER BY date '+
+        (descending?'DESC':'ASC')+' LIMIT '+(pageSize+1)+';', {start:start??'0001-01-01',end:end??'9999-12-30'}) as {date:string}[];
+      for(const d of diaries) dates.add(d.date);
+    }
+    const keys=[...dates].sort();
+    if(descending) keys.reverse();
+    const page=keys.slice(0,pageSize);
+    return { page, next: keys.length>pageSize ? page.at(-1) : undefined };
+  }
+
+  return { populatedDays, turnFilters, listTurns, listTasks, rangeOrigins, turnsByIds, diariesForDates, tasksForTurns };
 }
 export type Catalog = ReturnType<typeof createCatalog>;

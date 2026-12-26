@@ -21,7 +21,8 @@ export function buildTurn(input: TurnSummaryRecord, turnId: string, previous?: S
     source: allowClear && input.source===null ? null : input.source ?? previous?.source ?? null,
     timestamp: input.timestamp === undefined ? previous?.timestamp ?? null : input.timestamp,
     createdAt: previous?.createdAt ?? now,
-    updatedAt: now,
+    updatedAt: previous?.updatedAt && Date.parse(previous.updatedAt) >= Date.parse(now)
+      ? new Date(Date.parse(previous.updatedAt) + 1).toISOString() : now,
   };
   if (previous && previous.summary === record.summary && previous.source === record.source &&
       previous.timestamp === record.timestamp) return previous;

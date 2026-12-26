@@ -32,6 +32,8 @@ The volume inspection is expected to succeed only after Compose has created it. 
 
 Production and test share `compose.yaml`, the Dockerfile, service code and database schema. Select the instance with its environment file: production `.env` uses the existing project `agent-memo` and ports 3182/3183; `.env.test` uses `amadeus-memory-test` and ports 13182/13183. Compose isolates its network and named volume by project; use independent API and database credentials. The test instance has no LAN/public Dashboard origin or production tunnel. `MEMORY_ENV=test` is checked only by the acceptance CLI, never to select different application behavior. Both acceptance programs require `--disposable` and write synthetic records; Short Memory also refuses nonempty TSP, Task or Diary tables.
 
+Create an empty writable `../skill-lib-test` for the test container and set `SKILL_LIB_DIR=../skill-lib-test` in existing `.env.test` files. Use a separate empty directory for each restore drill. Never mount the production skill directory for tests. Database exports do not contain skills. Back up the external skill directory separately and verify the restored Markdown files before switching environments.
+
 Prepare `.env.test` once using the example and independent random credentials (for example, generate each secret with `openssl rand -hex 32`). Compose shell environment variables and explicit `-p` take precedence over the environment file: do not export production settings into the test shell or override the test project name. Before starting or removing a stack, verify the resolved project is `amadeus-memory-test` and the volume is `amadeus-memory-test_memory-data` (the check below does not print secrets).
 
 ```sh

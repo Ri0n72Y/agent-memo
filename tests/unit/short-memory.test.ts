@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dayKey, dayStart, selectedDays, shiftDay } from '../../src/short-memory/dates.ts';
-import { getShortMemorySchema, diarySchema } from '../../src/short-memory/protocol.ts';
+import { createShortMemory } from '../../src/short-memory/service.ts';
+import { createCatalog } from '../../src/database/catalog.ts';
+import { dailyPageSchema, getShortMemorySchema, diarySchema } from '../../src/short-memory/protocol.ts';
 import { taskTimeRange } from '../../src/task-summary/time.ts';
 import { renderShortMemory } from '../../src/short-memory/render.ts';
 import type { DayMemory } from '../../src/short-memory/render.ts';
@@ -48,4 +50,24 @@ test('Rendering a raw day keeps every TSP even with Task references; diary prose
   assert.match(output,/set_diary/);
   assert.match(output,/00000000-0000-4000-8000-000000000001/);
   assert.ok(output.indexOf('My diary') < output.indexOf('RAW EXPERIENCE'));
+});
+
+test('Console without dates reads only today in the memory zone, even on an empty day', async t => {
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-08T16:00:00Z')});
+  const db = { rows: async () => [], query: async () => [] };
+  const memory = createShortMemory(db,createCatalog(db),work=>work(),'Asia/Shanghai');
+  const page = await memory.listDays({order:'desc',raw:false});
+  assert.deepEqual(page.days.map(day=>day.date),['2026-12-09']);
+  assert.equal(page.next,undefined);
+  assert.deepEqual(await memory.listDays(dailyPageSchema.parse({})),page);
+});
+
+test('A changed TSP advances the edit version even within one millisecond', () => {
+  const now='2026-12-08T16:00:00.000Z';
+  const input={sessionId:'session',turn:1,summary:'first'};
+  const first=buildTurn(input,'4194304',undefined,now);
+  const edit={...input,summary:'second'};
+  const next=buildTurn(edit,first.turnId,first,now);
+  assert.ok(next.updatedAt! > first.updatedAt!);
+  assert.equal(buildTurn(edit,next.turnId,next,now),next);
 });
