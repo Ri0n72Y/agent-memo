@@ -56,18 +56,19 @@ function coverage(cwd: string, name: string, patterns: string[], tests: string[]
     ...patterns.map(p=>'--test-coverage-include='+p),
     '--test-reporter=spec','--test-reporter-destination=stdout',
     '--test-reporter=lcov','--test-reporter-destination='+lcov,...tests], { cwd, stdio:'inherit' })
-  const absent = new Set(patterns.flatMap(pattern => files(cwd,pattern)))
+  const absent = new Set(files(cwd,'src/**/*.{ts,tsx}').filter(p=>!p.endsWith('.d.ts')))
   const rows = ['| 执行文件 | 行 | 分支 | 函数 |','|---|---:|---:|---:|']
   for (const record of read(lcov).split('end_of_record')) {
     const file = /^SF:(.+)/m.exec(record)?.[1]
     if (!file) continue
-    absent.delete(file.replaceAll('\\','/'))
+    const source = file.replaceAll('\\','/').replace(/^dist\/node\//,'').replace(/^lib\//,'src/').replace(/\.js$/,'.ts')
+    absent.delete(source)
     const counts = Object.fromEntries([...record.matchAll(/^(L|BR|FN)(H|F):(\d+)/gm)].map(m=>[m[1]+m[2],Number(m[3])]))
     const rate = (kind:string) => counts[kind+'F'] ? (100*counts[kind+'H']/counts[kind+'F']).toFixed(1)+'%' : '—'
     rows.push('| '+file+' | '+rate('L')+' | '+rate('BR')+' | '+rate('FN')+' |')
   }
   if (rows.length===2) throw Error('No coverage records: '+name)
-  if (absent.size) rows.push('', '未进入统计的候选文件（含仅导出类型的文件）', '', ...Array.from(absent, p=>'- '+p))
+  if (absent.size) rows.push('', '未进入统计的源码（含浏览器组件及仅导出类型的文件）', '', ...Array.from(absent, p=>'- '+p))
   return rows.join('\n')
 }
 
@@ -75,7 +76,7 @@ mkdirSync(out,{recursive:true})
 const host = files(root,'src/plugins/**/*.ts').filter(p=>!p.includes('/client/'))
 const sections = ['# Agent Memo · 模块关系','## Cordis','实线为 inject，虚线为 HTTP 动态分派。箭头指向依赖。',
   graph(root,host,true),'## DSH','相对路径静态导入，忽略 import type。动态注册和网络请求不在图内。',
-  graph(plugin,files(plugin,'src/**/*.ts*'),false)]
+  graph(plugin,files(plugin,'src/**/*.{ts,tsx}'),false)]
 writeFileSync(join(out,'modules.md'),sections.join('\n\n')+'\n')
 
 if (process.argv.includes('--coverage')) {
