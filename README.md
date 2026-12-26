@@ -6,7 +6,7 @@ Private, harness-independent memory service. Node.js 26, pnpm 12.26.0, TypeScrip
 
 [Amadeus product direction (中文)](docs/amadeus.md) — product principles, requirements and a cross-task reuse example.
 
-Keep shared skills outside the checkout in `../skill-lib` (override with `SKILL_LIB_DIR`). Create the directory before starting Compose and allow the container user (UID 1000) to write there. Use [install_skill, get_skill_catalog and get_skill](MCP.md#skill-library) to install local Markdown, prepare project instructions and read individual skills. The repository's own `.agents/skills` remains project-only.
+Keep shared skills outside the checkout in `../skill-lib` (override with `SKILL_LIB_DIR`). Create the directory before starting Compose and allow the container user (UID 1000) to write there. Use [install_skill, get_skill_catalog and get_skill](MCP.md#skill-library) to install skills and Markdown references, prepare project instructions and read individual skills. The repository's own `.agents/skills` remains project-only.
 
 [Standard MCP server](MCP.md) — connect an agent over Streamable HTTP at `/mcp` or launch the stdio adapter. Both use this service without a ChatGPT or Sites dependency.
 

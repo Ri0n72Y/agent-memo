@@ -76,3 +76,9 @@ The library defaults to `../skill-lib` beside the checkout. Compose mounts it at
 3. Call `get_skill` with `{"name":"tdd"}` for the current local Markdown. A missing entry returns 404 with a reminder to correct the project instructions.
 
 HTTP adapters use authenticated `POST /skill/install` (201, `{name}`) and `POST /prompt/get` for both reads. Send `{"name":"skill_catalog","names":[...]}` or `{"name":"tdd"}` and return only the response's `prompt` text. The reserved `task_summary` remains exclusive to the existing get_prompt tool.
+
+### Markdown references
+
+For an installed skill, pass both name and reference to install_skill with one source, e.g. `{"name":"tdd","reference":"tests.md","content":"# Examples"}`. A raw GitHub URL ending in .md can replace content. Use the relative name from the skill (file.md or references/file.md, without ./). Files use ASCII letters, digits, underscores, dots and hyphens, starting with a letter, digit or underscore. SKILL.md is reserved. No front matter is needed for references.
+
+Call get_skill with `{"name":"tdd","reference":"tests.md"}` to read only this file. Both HTTP adapters pass reference unchanged. Installation returns {name, reference}. The main document and catalog stay unchanged.
