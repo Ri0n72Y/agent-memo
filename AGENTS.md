@@ -8,6 +8,10 @@ Expose domain-level operations, not generic file/command APIs. TSP accepts calle
 
 ## Engineering
 
+- Recover an ongoing decision by comparing ChatGPT (Harness) memory with local Amadeus Task summaries and TSPs when available. Consult GitHub as needed for implementation and delivery facts. Keep the sources distinct and surface conflicts.
+- For requirement drift, trace the wording, examples, existing code paths and missing checks that encouraged or failed to catch the divergence. Correct those controllable inputs. Judging whether the model generated the right answer does not explain how to prevent recurrence.
+- Check [domain responsibilities](docs/requirements.md) before deriving a requirement from a shared UI, transport or storage pattern. Distinguish intended behavior from what the current code happens to do.
+
 - For routine maintenance in live mode, prefer hot reload and publish only the affected components. Use `bash ops/reload.sh --client-only` for UI changes, `bash ops/reload.sh --backend-only` for reloadable Host plugins and prompts, and `bash ops/reload.sh` when both change. Append `-f compose.lan.yaml` only if the deployment uses it. Follow [LIVE-RUNTIME.md](LIVE-RUNTIME.md) for verification. For Host updates, confirm the result in the logs after SIGHUP.
 - If a preflight check fails, stop and identify the cause. A protected Host hash change requires a planned restart and full publication. Rebuild the image when dependencies, lockfile, workspace configuration, launcher or image runtime change. When giving deployment commands, state what changed, which update method applies and whether a restart is required.
 - Investigate upstream documentation and existing implementations before introducing unfamiliar infrastructure. In particular, consult the open-source DeepSeek Harness (DSH) implementation when changing Cordis, build, logging, HMR or host architecture; follow upstream conventions without copying unrelated DSH complexity. Prefer proven solutions; do not add dependencies just to wrap simple operations.
