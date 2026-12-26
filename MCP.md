@@ -40,7 +40,7 @@ Pass LOCAL_API_KEY into the child through the client's secret environment facili
 
 Discover the exact schemas with tools/list. Results are JSON encoded in text content except for the two Markdown reads below. Treat retrieved memory prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
 
-Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. The other kinds are project and task. Follow a result with get_note using kind and id. For edits copy updatedAt from the current record. Supply a reason for a requirement revision. Use get_task for the underlying labour record. See [NOTEBOOK.md](NOTEBOOK.md) and [RECOVERY.md](RECOVERY.md).
+Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. The other kinds are project and task. Follow a result with get_note using kind and id. For edits copy updatedAt from the current record. Supply a reason for a requirement revision. Use get_task for the underlying labour record. See [domain responsibilities](docs/requirements.md) and [RECOVERY.md](RECOVERY.md).
 
 ## Read-only verification
 
@@ -48,7 +48,7 @@ Inside the deployed Memory container, run `node dist/node/src/mcp/check.js`. Fro
 
 ## Sites HTTP adapter
 
-Sites can use the existing API Bearer credential and POST JSON directly. No MCP handshake or dashboard cookie is required. Both HTTP listeners use the same [schemas](src/plugins/notebook/protocol.ts) and notebook service.
+Sites can use the existing API Bearer credential and POST JSON directly. No MCP handshake or dashboard cookie is required. Both HTTP listeners use the same [schemas](src/plugins/notebook/protocol.ts) and handlers.
 
 | Tool | POST path |
 | --- | --- |
@@ -65,7 +65,7 @@ Read a note to retrieve its links. Writes require the same revision or previous-
 
 Preview with `kind` (tsp, task, project, requirement or diary) and string `id` (turn ID, UUID or diary date). Show the target and effects to the user. Only after explicit approval repeat the request with the returned `confirmation`. A null token on preview means a Task would lose a required source. Resolve its coverage first. Tokens expire after five minutes and become invalid after changes or restart. Read back uncertain results before taking further action.
 
-Deleting a TSP removes it from all Task source lists. Existing summary and diary text stays unchanged. Deleting a Task preserves its TSPs. Notebook links and the deleted requirement's revisions are removed atomically with their owner. Deleting a diary reveals the underlying experiences.
+Deleting a TSP removes it from all Task source lists. Existing summary and diary text stays unchanged. Deleting a Task preserves its TSPs. Deleting a record also removes its links and, for a requirement, its revisions in the same transaction. Deleting a diary reveals the underlying experiences.
 
 ## Skill library
 
