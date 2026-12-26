@@ -31,13 +31,14 @@ Pass LOCAL_API_KEY into the child through the client's secret environment facili
 | Purpose | Tools |
 | --- | --- |
 | Service and writing guidance | ping_local, get_prompt |
+| Skill library | install_skill, get_skill_catalog, get_skill |
 | Experiences | get_tsp, write_tsp |
 | Labour and compression | list_tasks, get_task, set_task |
 | Daily recovery | get_short_memory, set_diary |
 | Projects, requirements and task titles | search_notes, get_note, save_note |
 | Organisation and revision history | link_notes, get_requirement_history |
 
-Discover the exact schemas with tools/list. Results are JSON encoded in text content. Treat retrieved prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
+Discover the exact schemas with tools/list. Results are JSON encoded in text content except for the two Markdown reads below. Treat retrieved memory prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
 
 Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. The other kinds are project and task. Follow a result with get_note using kind and id. For edits copy updatedAt from the current record. Supply a reason for a requirement revision. Use get_task for the underlying labour record. See [NOTEBOOK.md](NOTEBOOK.md) and [RECOVERY.md](RECOVERY.md).
 
@@ -65,3 +66,13 @@ Read a note to retrieve its links. Writes require the same revision or previous-
 Preview with `kind` (tsp, task, project, requirement or diary) and string `id` (turn ID, UUID or diary date). Show the target and effects to the user. Only after explicit approval repeat the request with the returned `confirmation`. A null token on preview means a Task would lose a required source. Resolve its coverage first. Tokens expire after five minutes and become invalid after changes or restart. Read back uncertain results before taking further action.
 
 Deleting a TSP removes it from all Task source lists. Existing summary and diary text stays unchanged. Deleting a Task preserves its TSPs. Notebook links and the deleted requirement's revisions are removed atomically with their owner. Deleting a diary reveals the underlying experiences.
+
+## Skill library
+
+The library defaults to `../skill-lib` beside the checkout. Compose mounts it at `/skill-lib`. Create a writable directory before starting the service. Keep project skills in their own repositories.
+
+1. Call `install_skill` with either `{"content":"<full SKILL.md>"}` or `{"url":"https://raw.githubusercontent.com/OWNER/REPO/main/path/SKILL.md"}`. Only install trusted content. The name comes from YAML front matter. A description and body are required. This saves one file at `<name>/SKILL.md`, without executing it or fetching dependencies. No Git operation runs. A duplicate returns 409. Edit the file manually for updates.
+2. Call `get_skill_catalog` with `{"names":["code-review","tdd"]}`. Review the returned Markdown and paste it into Project Instructions. Regenerate manually when the selection or descriptions change.
+3. Call `get_skill` with `{"name":"tdd"}` for the current local Markdown. A missing entry returns 404 with a reminder to correct the project instructions.
+
+HTTP adapters use authenticated `POST /skill/install` (201, `{name}`) and `POST /prompt/get` for both reads. Send `{"name":"skill_catalog","names":[...]}` or `{"name":"tdd"}` and return only the response's `prompt` text. The reserved `task_summary` remains exclusive to the existing get_prompt tool.

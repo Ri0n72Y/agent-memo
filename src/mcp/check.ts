@@ -15,7 +15,7 @@ const transport=new StdioClientTransport({
 try {
   await client.connect(transport);
   const {tools}=await client.listTools();
-  for (const name of ['get_tsp','get_task','get_short_memory','search_notes','save_note','link_notes','delete_note']) {
+  for (const name of ['get_skill','get_skill_catalog','install_skill','get_tsp','get_task','get_short_memory','search_notes','save_note','link_notes','delete_note']) {
     if (!tools.some(t=>t.name===name)) throw new Error('Missing tool: '+name);
   }
   const ping=await client.callTool({name:'ping_local',arguments:{}});

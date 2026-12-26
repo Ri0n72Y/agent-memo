@@ -6,6 +6,8 @@ Private, harness-independent memory service. Node.js 26, pnpm 12.26.0, TypeScrip
 
 [Amadeus product direction (中文)](docs/amadeus.md) — product principles, requirements and a cross-task reuse example.
 
+Keep shared skills outside the checkout in `../skill-lib` (override with `SKILL_LIB_DIR`). Create the directory before starting Compose and allow the container user (UID 1000) to write there. Use [install_skill, get_skill_catalog and get_skill](MCP.md#skill-library) to install local Markdown, prepare project instructions and read individual skills. The repository's own `.agents/skills` remains project-only.
+
 [Standard MCP server](MCP.md) — connect an agent over Streamable HTTP at `/mcp` or launch the stdio adapter. Both use this service without a ChatGPT or Sites dependency.
 
 Start at the repository root with `pnpm install --frozen-lockfile` and `pnpm check`. Build with `pnpm build:admin` and `pnpm build:host`. These commands do not publish a release.
@@ -17,7 +19,7 @@ For an existing deployment, keep the same parent directory for the new checkout 
 - [DEPLOYMENT.md](DEPLOYMENT.md): Docker Compose, migration from old JSON, restart, backup and cutover.
 - [LIVE-RUNTIME.md](LIVE-RUNTIME.md): Cordis composition, explicit live updates and immutable release boundaries.
 - [SHORT-MEMORY.md](SHORT-MEMORY.md): Task lazy compression, daily Diary and Short Memory, management panel and acceptance.
-- [sites-prompt.md](sites-prompt.md): complete nine-tool contract, including TSP identity, metadata and pagination.
+- [sites-prompt.md](sites-prompt.md): Sites forwarding contract, including TSP identity, metadata and pagination.
 - [AGENTS.md](AGENTS.md): current engineering constraints.
 
 ## DeepSeek Harness (DSH)
@@ -49,6 +51,7 @@ Alternatively, add one server in DSH Settings → MCP using the same name, trans
 Copy compose.env.example to .env; reuse existing LOCAL_API_KEY, choose independent SURREAL_PASS. Run from this directory:
 
 ```sh
+mkdir -p ../skill-lib  # use the configured host directory if overridden
 docker compose config --quiet
 docker compose up -d --build --wait
 ```

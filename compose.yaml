@@ -21,6 +21,12 @@ services:
     restart: unless-stopped
   memory:
     build: .
+    volumes:
+      - type: bind
+        source: ${SKILL_LIB_DIR:-../skill-lib}
+        target: /skill-lib
+        bind:
+          create_host_path: false
     environment:
       LOCAL_API_KEY: ${LOCAL_API_KEY:?Set LOCAL_API_KEY}
       MEMORY_ENV: ${MEMORY_ENV:-production}
