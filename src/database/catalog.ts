@@ -1,3 +1,4 @@
+import type { Item, Kind, Search, Target } from '../records/protocol.ts';
 import { FileError } from '../filesystem/types.ts';
 import type { Database } from './surreal.ts';
 import { decodeTurn, orderKey, turnFields, taskFields, batches, timeCondition, effectiveTime } from './memory.ts';
@@ -234,6 +235,54 @@ export function createCatalog(db: Database, revision?:()=>number) {
     return { page, next: keys.length>pageSize ? page.at(-1) : undefined };
   }
 
-  return { populatedDays, turnFilters, listTurns, listTasks, rangeOrigins, turnsByIds, diariesForDates, tasksForTurns };
+const tables = { project:'project', requirement:'requirement', task:'task_summary' };
+const keys = { project:'projectId', requirement:'requirementId', task:'taskId' };
+const pageSize = 10;
+type Edge = { sourceKind:Kind; sourceId:string; targetKind:Kind; targetId:string };
+const fields = 'sourceKind, sourceId, targetKind, targetId';
+
+function projection(kind:Kind) {
+  const preview = kind === 'requirement' ? 'content' : 'summary';
+  return keys[kind]+' AS uid, title, string::slice(('+preview+' ?? ""), 0, 180) AS preview';
+}
+function item(kind:Kind, row:unknown):Item {
+  const r = row as { uid:string; title?:string; preview:string };
+  return { kind, id:r.uid, title:r.title ?? null, summary:r.preview };
+}
+  async function search({kind,query,offset}:Search) {
+    const columns = kind === 'task' ? ['title','summary'] : kind === 'project' ? ['title','summary','content'] : ['title','content'];
+    const filter = columns.map(c=>'string::lowercase(('+c+' ?? "")) CONTAINS string::lowercase($term)').join(' OR ');
+    const order = kind === 'task' ? 'uid ASC' : 'updatedAt DESC, uid ASC';
+    const rows = await db.rows('SELECT '+projection(kind)+(kind === 'task' ? '' : ', updatedAt')+
+      ' FROM '+tables[kind]+(query ? ' WHERE '+filter : '')+' ORDER BY '+order+' LIMIT 11 START $skip;',
+      { term:query, skip:offset });
+    return { items:rows.slice(0,pageSize).map(row=>item(kind,row)), more:rows.length>pageSize };
+  }
+
+  async function read(target:Target) {
+    const edges = await db.rows('SELECT '+fields+' FROM notebook_link WHERE (sourceKind=$kind AND sourceId=$uid) OR (targetKind=$kind AND targetId=$uid);',
+      {kind:target.kind,uid:target.id}) as Edge[];
+    const links: { incoming:boolean; note:Item }[] = [];
+    for (const kind of ['project','requirement','task'] as const) {
+      const incoming = new Set(edges.filter(e=>e.sourceKind===kind && e.targetId===target.id && e.targetKind===target.kind).map(e=>e.sourceId));
+      const ids = [...incoming,...edges.filter(e=>e.targetKind===kind && e.sourceId===target.id && e.sourceKind===target.kind).map(e=>e.targetId)];
+      if (!ids.length) continue;
+      const rows = await db.rows('SELECT '+projection(kind)+' FROM '+tables[kind]+' WHERE '+keys[kind]+' IN $ids;', {ids});
+      for (const row of rows) {
+        const note = item(kind,row);
+        links.push({incoming:incoming.has(note.id),note});
+      }
+    }
+    return links;
+  }
+  /** Resolve only the project badges needed for one page of tasks. */
+  async function projectsForTasks(ids:string[]) {
+    if(!ids.length) return [];
+    const edges=await db.rows("SELECT sourceId, targetId FROM notebook_link WHERE sourceKind='task' AND targetKind='project' AND sourceId IN $ids;",{ids}) as {sourceId:string;targetId:string}[];
+    if(!edges.length) return [];
+    const projects=await db.rows('SELECT projectId, title FROM project WHERE projectId IN $ids;', {ids:[...new Set(edges.map(e=>e.targetId))]}) as {projectId:string;title:string}[];
+    return edges.flatMap(e=>projects.filter(p=>p.projectId===e.targetId).map(p=>({...p,taskId:e.sourceId})));
+  }
+  return { search, links:read, projectsForTasks, populatedDays, turnFilters, listTurns, listTasks, rangeOrigins, turnsByIds, diariesForDates, tasksForTurns };
 }
 export type Catalog = ReturnType<typeof createCatalog>;

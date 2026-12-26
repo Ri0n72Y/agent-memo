@@ -6,24 +6,24 @@ import type { GetTaskSummary, TaskRead, SetTaskSummary } from '../../task-summar
 import type { GetShortMemory, ListTurns, ListTasks } from '../../short-memory/protocol.ts';
 
 type Result<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
-type Notebook = import('../../plugins/notebook/service.ts').Notebook;
+type RecordHandlers = import('../../records/handlers.ts').RecordHandlers;
 type Routes = {
-  '/memory/days': [Parameters<ShortMemoryService['listDays']>[0], Result<ShortMemoryService['listDays']> & {projects:Result<Notebook['projectsForTasks']>}];
-  '/notebook/delete': [Parameters<Notebook['remove']>[0],Result<Notebook['remove']>];
-  '/notebook/search': [Parameters<Notebook['search']>[0], Result<Notebook['search']>];
-  '/notebook/read': [Parameters<Notebook['read']>[0], Result<Notebook['read']>];
-  '/notebook/history': [Parameters<Notebook['history']>[0], Result<Notebook['history']>];
-  '/notebook/save': [Parameters<Notebook['save']>[0], Result<Notebook['save']>];
-  '/notebook/link': [Parameters<Notebook['link']>[0], Result<Notebook['link']>];
+  '/memory/days': [Parameters<ShortMemoryService['listDays']>[0], Result<ShortMemoryService['listDays']> & {projects:Result<Catalog['projectsForTasks']>}];
+  '/memory/delete': [Parameters<RecordHandlers['remove']>[0],Result<RecordHandlers['remove']>];
+  '/memory/search': [Parameters<RecordHandlers['search']>[0], Result<RecordHandlers['search']>];
+  '/memory/read': [Parameters<RecordHandlers['read']>[0], Result<RecordHandlers['read']>];
+  '/memory/history': [Parameters<RecordHandlers['history']>[0], Result<RecordHandlers['history']>];
+  '/memory/save': [Parameters<RecordHandlers['save']>[0], Result<RecordHandlers['save']>];
+  '/memory/link': [Parameters<RecordHandlers['link']>[0], Result<RecordHandlers['link']>];
   '/memory/tsp/list': [Partial<ListTurns>, Result<Catalog['listTurns']>];
   '/memory/tsp/filters': [Record<string,never>, Result<Catalog['turnFilters']>];
   '/tsp/get': [{ turnId: string }, { records: StoredTurn[] }];
   '/memory/tsp/edit': [Pick<StoredTurn,'turnId'|'updatedAt'> & {record:WriteTsp}, {turnId:string}];
   '/tsp/write': [WriteTsp, { ok: true; turnId: string }];
-  '/memory/tasks/list': [Partial<ListTasks>, Result<Catalog['listTasks']> & {projects:Result<Notebook['projectsForTasks']>}];
+  '/memory/tasks/list': [Partial<ListTasks>, Result<Catalog['listTasks']> & {projects:Result<Catalog['projectsForTasks']>}];
   '/task/list': [Partial<ListTasks>, Result<Catalog['listTasks']>];
   '/task/get': [GetTaskSummary, TaskRead];
-  '/task/set': [SetTaskSummary, { ok: true; taskId: string }];
+  '/memory/tasks/edit': [SetTaskSummary | Extract<import('../../records/protocol.ts').Save,{kind:'task'}>, { ok: true }];
   '/short-memory/get': [GetShortMemory & {format:'json'}, Extract<Result<ShortMemoryService['get']>,{format:'json'}>];
   '/diary/set': [{date:string;summary:string}, Result<ShortMemoryService['setDiary']>];
 };

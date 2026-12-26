@@ -38,7 +38,6 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
         <Route path="/short" element={<Navigate replace to={'/' + search} />} />
         <Route path="/project" element={outlet('/project')} />
         <Route path="/requirement" element={outlet('/requirement')} />
-        <Route path="/notebook" element={<Navigate replace to={new URLSearchParams(search).get('kind')==='requirement'?'/requirement':'/project'}/>} />
         <Route path="/task" element={outlet('/task')} />
         <Route path="/tsp" element={outlet('/tsp')} />
         <Route path="/debug" element={outlet('/debug')} />

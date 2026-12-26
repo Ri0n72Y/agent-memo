@@ -1,4 +1,4 @@
-import { deleteSchema } from '../plugins/notebook/delete.ts';
+import { deleteSchema } from '../database/delete.ts';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -6,17 +6,17 @@ import { z } from 'zod';
 import type { TspService } from '../tsp/service.ts';
 import type { TaskSummaryService } from '../task-summary/service.ts';
 import type { MemoryViews } from '../memory-routes.ts';
-import type { Notebook } from '../plugins/notebook/service.ts';
+import type { RecordHandlers } from '../records/handlers.ts';
 import { FileError } from '../filesystem/types.ts';
 import { getSchema, writeTspSchema } from '../tsp/protocol.ts';
 import { getTaskSummarySchema, setTaskSummarySchema } from '../task-summary/protocol.ts';
 import { getShortMemorySchema, listTasksSchema, diarySchema } from '../short-memory/protocol.ts';
 import { getSkill, skillCatalog, getSkillSchema, catalogSchema, installSkillSchema, installSkill } from '../prompts/skill.ts';
 import { getPrompt, taskPromptSchema } from '../prompts/service.ts';
-import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from '../plugins/notebook/protocol.ts';
+import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from '../records/protocol.ts';
 
 type Services = MemoryViews & {
-  tsp:TspService; tasks:TaskSummaryService; notebook:Notebook; health:()=>Promise<void>;
+  tsp:TspService; tasks:TaskSummaryService; records:RecordHandlers; health:()=>Promise<void>;
 };
 
 /** Derive discovery from the same input validators used to execute the operation. */
@@ -35,7 +35,7 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
 }
 
 /** Stateless Streamable HTTP. Keep service references local to this Cordis generation. */
-export function createMcp({tsp,tasks,catalog,short,notebook,health}:Services) {
+export function createMcp({tsp,tasks,catalog,short,records,health}:Services) {
   const tools = [
     tool('ping_local','Check the memory database.',z.strictObject({}),true,async()=>{await health();return {ok:true};}),
     tool('get_skill_catalog','Generate Markdown project instructions for the selected local skills. Pass names in display order.',catalogSchema,true,skillCatalog),
@@ -49,12 +49,12 @@ export function createMcp({tsp,tasks,catalog,short,notebook,health}:Services) {
     tool('set_task','Read task_summary first. Omit new during compression to preserve incoming references. Providing both lists replaces membership.',setTaskSummarySchema,false,async x=>({ok:true,taskId:await tasks.set(x)})),
     tool('get_short_memory','Recover yesterday and today, a date or a range. Use raw for sources and format json for structured references.',getShortMemorySchema,true,x=>short.get(x)),
     tool('set_diary','Create or replace the diary for one calendar date. Include useful reflections in summary.',diarySchema,false,x=>short.setDiary(x)),
-    tool('search_notes','Find project, requirement or task notes by keyword. Use empty query for all and offset 0, 10, ...',searchSchema,true,x=>notebook.search(x)),
-    tool('get_note','Read one project, requirement or task with its links. Use get_task for full Task experiences.',readSchema,true,x=>notebook.read(x)),
-    tool('save_note','Create a project (title, summary, content) or requirement (title, content). For edits include id and updatedAt from get_note, plus reason for requirements. Task rename requires id and previous title or null.',saveSchema,false,x=>notebook.save(x)),
-    tool('get_requirement_history','Read prior requirement snapshots with revision reasons. Start with offset 0.',historySchema,true,x=>notebook.history(x)),
-    tool('delete_note','Preview deletion with kind and id. Show affected references and obtain explicit user approval before sending confirmation. Never retry uncertain writes. Summaries and diaries are not rewritten.',deleteSchema,false,x=>notebook.remove(x)),
-    tool('link_notes','Attach or detach a task to a project or requirement, or a parent requirement to a child. Set attach explicitly.',linkSchema,false,x=>notebook.link(x)),
+    tool('search_notes','Find project, requirement or task notes by keyword. Use empty query for all and offset 0, 10, ...',searchSchema,true,x=>records.search(x)),
+    tool('get_note','Read one project, requirement or task with its links. Use get_task for full Task experiences.',readSchema,true,x=>records.read(x)),
+    tool('save_note','Create a project (title, summary, content) or requirement (title, content). For edits include id and updatedAt from get_note, plus reason for requirements. Task rename requires id and previous title or null.',saveSchema,false,x=>records.save(x)),
+    tool('get_requirement_history','Read prior requirement snapshots with revision reasons. Start with offset 0.',historySchema,true,x=>records.history(x)),
+    tool('delete_note','Preview deletion with kind and id. Show affected references and obtain explicit user approval before sending confirmation. Never retry uncertain writes. Summaries and diaries are not rewritten.',deleteSchema,false,x=>records.remove(x)),
+    tool('link_notes','Attach or detach a task to a project or requirement, or a parent requirement to a child. Set attach explicitly.',linkSchema,false,x=>records.link(x)),
   ];
   return async (request:Request) => {
     // No browser origins are trusted for the machine API.

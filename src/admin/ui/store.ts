@@ -237,8 +237,9 @@ export const useMemoryStore = create<MemoryState>()(
       if(!titleOnly && (!summary || !summarized.length)) { set(d => { d.taskError='请输入摘要并选择实际覆盖的经历。'; }); return; }
       set(d => { d.pending=true; d.taskError=''; d.taskDrafts[task.taskId].needsRead=true; });
       try {
-        if(titleOnly) await post('/notebook/save',{kind:'task',id:task.taskId,title,previous:base.title});
-        else await post('/task/set',{taskId:task.taskId,summary,summarized,previous:{...base,...(rename?{nextTitle:title}:{})}});
+        await post('/memory/tasks/edit',titleOnly
+          ? {kind:'task',id:task.taskId,title,previous:base.title}
+          : {taskId:task.taskId,summary,summarized,previous:{...base,...(rename?{nextTitle:title}:{})}});
         set(d=>{
           const saved=d.taskDrafts[task.taskId];
           saved.needsRead=false;
