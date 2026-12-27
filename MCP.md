@@ -34,7 +34,7 @@ Pass LOCAL_API_KEY into the child through the client's secret environment facili
 | Skill library | install_skill, get_skill_catalog, get_skill |
 | Experiences | get_tsp, write_tsp |
 | Labour and compression | list_tasks, get_task, set_task |
-| Daily recovery | short-memo, set_diary |
+| Daily recovery | get_short_memo, set_diary |
 | Projects, requirements and task titles | search_notes, get_note, save_note |
 | Organisation and revision history | link_notes, get_requirement_history |
 | Deletion preview and confirmation | delete_note |
