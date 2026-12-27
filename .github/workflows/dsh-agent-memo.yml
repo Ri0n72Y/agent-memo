@@ -1,4 +1,4 @@
-name: DSH AgentMemo
+name: DSH Agent Memo
 on:
   pull_request:
     paths:

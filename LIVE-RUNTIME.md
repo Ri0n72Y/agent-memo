@@ -1,7 +1,5 @@
 # Cordis live runtime
 
-For shell examples, set `APP` to the application service key in compose.yaml before running commands.
-
 ## Composition
 
 Cordis is the substrate. The single executable `src/start.ts` loads the completed standalone Host entry. `src/runtime/standalone.ts` composes native plugins; it owns no domain resources. Both Host and Client use `@deepseek-ai/cordis@4.2.0-alpha.3`; Host also uses the official `@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.3`. No DSH runtime package is required. Source plugin entry points are directly loadable by a compatible Cordis context with the declared dependencies. A foreign UI host would supply its own page-registration adapter; no claim of direct DSH UI/profile integration.
@@ -16,9 +14,9 @@ Cordis is the substrate. The single executable `src/start.ts` loads the complete
 | tsp | database, writer | TSP operations |
 | task | database, writer | Task operations |
 | catalog | database | deterministic queries |
-| daily notes | database, writer, catalog, config | Diary and daily recovery |
-| api | config, database, tsp, task, catalog, daily notes | authenticated API handler |
-| admin | config, auth, tsp, task, catalog, daily notes | authenticated Dashboard handler |
+| short-memory | database, writer, catalog, config | Diary and daily recovery |
+| api | config, database, tsp, task, catalog, short-memory | authenticated API handler |
+| admin | config, auth, tsp, task, catalog, short-memory | authenticated Dashboard handler |
 | http | config, auth | HTTP listeners |
 | live (optional) | loader | SIGHUP publication/replacement |
 
@@ -43,7 +41,7 @@ pnpm build:admin
 pnpm build:host
 bash ops/publish.sh
 docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml -f compose.live.yaml config --quiet
-docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml -f compose.live.yaml up -d --build --no-deps --wait "$APP"
+docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml -f compose.live.yaml up -d --build --no-deps --wait memory
 ```
 
 Omit compose.lan.yaml when unused. Keep .env and the existing database volume. The live overlay mounts host, admin and prompts read-only from the sibling release directory (the directory beside the agent-memo checkout, see compose.live.yaml) with bind.create_host_path:false. The checkout's dist and prompts are never mounted. `ops/publish.sh` copies completed outputs and the fixed prompt into that directory, retaining previous hashed assets and replacing the completed Host pointer and single Client release by rename. Direct invocation is permitted only with AgentMemo stopped; the live reload script calls the same low-level publisher after compatibility checks. It is an explicit release operation, not a build hook. Do not publish concurrently or while a build watcher is writing output. Source, node_modules and package manifests remain immutable in the image. First startup requires building and publishing as the ordinary host user; first restart creates new authorization credentials. Switching branches, installation, clean builds and tests are safe in the deployment checkout after this mount migration. For an existing checkout-mounted live container, first copy its mounted production outputs to the sibling directory and recreate only AgentMemo with the new overlay; do not change checkout files until the old mounts have been detached.
@@ -60,7 +58,7 @@ bash ops/reload.sh -f compose.lan.yaml
 The script verifies the running container's three external mounts and package/lock/workspace/launcher hashes, typechecks, builds the selected faces locally, rejects a changed protected Host before publication, publishes the completed artifacts, then sends SIGHUP for Host updates. `--backend-only` publishes only Host and prompts; `--client-only` builds/publishes only Client and sends no signal. Watchers are local only: stop them and use `bash ops/reload.sh --client-only -f compose.lan.yaml` to build and publish a complete Client release. Never send HUP to a non-live process. For a planned incompatible release, build all faces and the image before downtime, stop only AgentMemo, run `bash ops/publish.sh`, and recreate it with the intended image; retain the database volume.
 
 ```sh
-docker compose -p agent-memo logs --no-log-prefix --tail=80 "$APP" |
+docker compose -p agent-memo logs --no-log-prefix --tail=80 memory |
   grep -F 'amadeus-live live.'
 ```
 

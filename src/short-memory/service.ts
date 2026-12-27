@@ -18,7 +18,7 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
   const dateOf = createDayKey(zone);
   async function get(input: GetShortMemory) {
     const parsed = getShortMemorySchema.safeParse(input);
-    if (!parsed.success) throw new FileError(400, 'Invalid daily note read arguments.');
+    if (!parsed.success) throw new FileError(400, 'Invalid Short Memory read arguments.');
     const query = parsed.data, today = dateOf(Date.now()), selected = selectedDays(query, today);
     return readDays(selected,today,query.format);
   }
@@ -54,7 +54,7 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
           days:days.map(({date,kind,needsDiary})=>({date,kind,needsDiary})),
           document:renderShortMemory(days)};
     if (Buffer.byteLength(JSON.stringify(result)) > maxBytes)
-      throw new FileError(413, 'Recent notes exceed 4 MiB; read fewer days or page through get_tsp.');
+      throw new FileError(413, 'Short Memory exceeds 4 MiB; read fewer days or page through get_tsp.');
     return result;
   }
   async function setDiary(input: Diary) {

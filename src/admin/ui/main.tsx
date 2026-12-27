@@ -66,7 +66,7 @@ function MemoryView({ page, debugOnly, onRefresh, children }: { page: Page; debu
 }
 
 const root = document.getElementById('root');
-if(!root) throw new Error('note console root missing.');
+if(!root) throw new Error('Memory console root missing.');
 const renderer=createRoot(root);
 renderer.render(<Skeleton/>);
 const debugOnly=document.body.dataset.debugOnly==='true';

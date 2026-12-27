@@ -1,4 +1,4 @@
-name: AgentMemo CI
+name: Amadeus Memory CI
 on:
   pull_request:
   push:

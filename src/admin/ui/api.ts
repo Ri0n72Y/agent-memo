@@ -34,12 +34,12 @@ export class HttpError extends Error {
   constructor(status: number, message: string) { super(message); this.status=status; }
 }
 
-/** @summary Known pre-write rejection codes from the existing note routes. */
+/** @summary Known pre-write rejection codes from the existing memory routes. */
 export function rejectedWrite(error: unknown) {
   return error instanceof HttpError && [400,401,403,413,422].includes(error.status);
 }
 
-/** @summary Call the existing authenticated same-origin note operations. */
+/** @summary Call the existing authenticated same-origin memory operations. */
 export async function post<K extends keyof Routes>(path: K, input: Routes[K][0], signal?: AbortSignal): Promise<Routes[K][1]> {
   const response = await fetch(path, {
     method: 'POST',

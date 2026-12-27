@@ -15,7 +15,7 @@ For stdio, install Node 26 and pnpm 12.26.0 on the client machine, then run `pnp
 ```json
 {
   "mcpServers": {
-    "AgentMemo": {
+    "agent-memo": {
       "command": "node",
       "args": ["/absolute/path/agent-memo/dist/node/src/mcp/stdio.js"],
       "env": { "AGENT_MEMO_URL": "https://memo.example.com/mcp" }

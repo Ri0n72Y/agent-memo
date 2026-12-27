@@ -37,7 +37,7 @@ export function decodeTurn(value: unknown): StoredTurn {
 }
 export function checkSize(value: unknown) {
   const bytes = Buffer.byteLength(JSON.stringify(value, null, 2) + '\n', 'utf8');
-  if (bytes > maxRecord) throw new FileError(413, 'note record exceeds 1 MiB.');
+  if (bytes > maxRecord) throw new FileError(413, 'Memory record exceeds 1 MiB.');
   return bytes;
 }
 // Import only already migrated canonical JSON. Refuse conflicting data, never overwrite.

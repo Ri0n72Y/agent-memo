@@ -5,7 +5,7 @@ import type { Config } from './config.js'
 
 export function registerMemo(ctx: Context, config: Config, api: URL, signal: (ms: number) => AbortSignal) {
   const credential = credentialRef(config.credential)
-  ctx.effect(() => ctx.mcpManager.register('AgentMemo', {
+  ctx.effect(() => ctx.mcpManager.register('agent_memo', {
     transport: 'streamable-http',
     url: api.origin + '/mcp',
     headers: { Authorization: 'Bearer ${credential:' + config.credential + '}' },

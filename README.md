@@ -12,7 +12,7 @@ Keep shared skills outside the checkout in `../skill-lib` (override with `SKILL_
 
 Start at the repository root with `pnpm install --frozen-lockfile` and `pnpm check`. Build with `pnpm build:admin` and `pnpm build:host`. These commands do not publish a release.
 
-For an existing deployment, keep the same parent directory for the new checkout so the sibling release directory resolves to the existing release directory. Verify absolute mounts and the Compose volume before switching. Preserve the private .env outside version control. Stop the old application writer before starting its replacement. No data import is required for this repository move.
+For an existing deployment, keep the same parent directory for the new checkout so `../memory` resolves to the existing release directory. Verify absolute mounts and the Compose volume before switching. Preserve the private .env outside version control. Stop the old application writer before starting its replacement. No data import is required for this repository move.
 
 - [Domain responsibilities and acceptance criteria](docs/requirements.md) — projects, requirements, tasks and references. Open the corresponding page in Console.
 - [RECOVERY.md](RECOVERY.md): resume work and verify existing records without writing.
@@ -35,7 +35,7 @@ With [DSH MCP Manager](https://github.com/deepseek-ai/deepseek-harness/tree/mast
     - id: mcp-server-agent-memo
       name: '@deepseek-ai/dsh-mcp-manager/server'
       config:
-        serverName: AgentMemo
+        serverName: agent_memo
         transport: streamable-http
         url: http://127.0.0.1:3182/mcp
         headers:
@@ -44,7 +44,7 @@ With [DSH MCP Manager](https://github.com/deepseek-ai/deepseek-harness/tree/mast
 
 Use loopback only when DSH and Memo share a network namespace. For a separate desktop, replace the URL with `https://<your-api-host>/mcp` routed to the API on port 3182. Port 3183 serves the admin console.
 
-Alternatively, add one server in DSH Settings → MCP using the same name, transport, URL and Authorization header. Configure it only once. Reload DSH, call `mcp__AgentMemo__ping_local`, then run `search_notes` on that server with `{"kind":"project","query":"","offset":0}` to verify read access.
+Alternatively, add one server in DSH Settings → MCP using the same name, transport, URL and Authorization header. Configure it only once. Reload DSH, call `mcp__agent_memo__ping_local`, then run `search_notes` on that server with `{"kind":"project","query":"","offset":0}` to verify read access.
 
 ## Runtime
 
@@ -74,4 +74,4 @@ The note panel is a React/TypeScript application in src/admin/ui, composed from 
 
 `pnpm check` is the safe routine command: TypeScript checking plus `pnpm test`. The test command compiles Node sources to checkout-local `dist/node` and runs only pure unit tests under `tests/unit`; it does not start a service, access a database, make network requests or write to the live release directory. `pnpm test:integration` is an opt-in component/runtime suite using temporary directories and in-process Hono/Cordis composition; it is not the business acceptance suite and is not part of routine CI.
 
-Real SurrealDB and HTTP acceptance uses `pnpm acceptance:short` followed by `pnpm acceptance:api` inside a fresh isolated Compose project selected by `docker compose --env-file .env.test` (copy `compose.test.env.example` and generate independent credentials). Production and test use the same Compose file, image build and application logic; the environment selects project, ports and credentials, and Compose supplies a separate volume. Both acceptance programs write synthetic records and require the test environment setting in compose.test.env.example plus the explicit `--disposable` argument. The environment marker is checked only by the acceptance CLI. The Recent notes acceptance also refuses nonempty TSP, Task or Diary tables. Never run acceptance commands against production or after importing real notes. Production verification uses authenticated read-only health and known-record reads. Verify migration, restart, offline failure and backup/restore on the target host before cutover. Passing unit tests does not establish database or business acceptance.
+Real SurrealDB and HTTP acceptance uses `pnpm acceptance:short` followed by `pnpm acceptance:api` inside a fresh isolated Compose project selected by `docker compose --env-file .env.test` (copy `compose.test.env.example` and generate independent credentials). Production and test use the same Compose file, image build and application logic; the environment selects project, ports and credentials, and Compose supplies a separate volume. Both acceptance programs write synthetic records and require `MEMORY_ENV=test` plus the explicit `--disposable` argument. The environment marker is checked only by the acceptance CLI. The Recent notes acceptance also refuses nonempty TSP, Task or Diary tables. Never run acceptance commands against production or after importing real notes. Production verification uses authenticated read-only health and known-record reads. Verify migration, restart, offline failure and backup/restore on the target host before cutover. Passing unit tests does not establish database or business acceptance.

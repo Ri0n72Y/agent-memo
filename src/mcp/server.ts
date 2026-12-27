@@ -60,7 +60,7 @@ export function createMcp({tsp,tasks,catalog,short,records,health}:Services) {
     // No browser origins are trusted for the machine API.
     if (request.headers.has('origin')) return new Response('Forbidden',{status:403});
     if (request.method!=='POST') return new Response(null,{status:405,headers:{Allow:'POST'}});
-    const server = new Server({name:'AgentMemo',version:'1.0.0'},{capabilities:{tools:{}}});
+    const server = new Server({name:'agent-memo',version:'1.0.0'},{capabilities:{tools:{}}});
     server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:tools.map(t=>t.spec)}));
     server.setRequestHandler(CallToolRequestSchema,async ({params})=>{
       try {

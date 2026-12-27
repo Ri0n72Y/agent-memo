@@ -5,7 +5,7 @@ import type { DebugLog } from '../debug.ts';
 export type DatabaseConfig = { endpoint: string; username: string; password: string };
 type Statement = { status: string; result: unknown };
 
-// HTTP RPC supports bound JSON parameters, including full-sized note records.
+// HTTP RPC supports bound JSON parameters, including full-sized memory records.
 // Never log Axios errors, SQL parameters, response bodies or credentials.
 export function createDatabase(config: DatabaseConfig, log:DebugLog=debug) {
   const client = axios.create({

@@ -6,7 +6,7 @@ export const entrySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tsp'), id: turnIdSchema }).strict(),
   z.object({ type: z.literal('task'), id: taskId }).strict(),
 ]);
-// Calendar dates are interpreted in the configured note time zone.
+// Calendar dates are interpreted in the configured memory time zone.
 export const daySchema = z.iso.date().refine(day => day >= '0001-01-01' && day < '9999-12-31');
 const raw = z.boolean().optional();
 const format = z.enum(['markdown', 'json']).optional();
