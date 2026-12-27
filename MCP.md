@@ -1,14 +1,14 @@
-# Agent Memo MCP
+# AgentMemo MCP
 
-The Memory API plugin serves stateless Streamable HTTP on the existing API listener. Clients can also launch the bundled stdio adapter. Both use the same tools, database and writer as the dashboard. No ChatGPT session, Sites installation, model key or second database process is needed.
+The AgentMemo API plugin serves stateless Streamable HTTP on the existing API listener. Clients can also launch the bundled stdio adapter. Both use the same tools, database and writer as the dashboard. No ChatGPT session, Sites installation, model key or second database process is needed.
 
 ## Deploy
 
-Rebuild the production image after installing the new SDK dependency. Publish the matching Host and Client using [LIVE-RUNTIME.md](LIVE-RUNTIME.md) if live mounts are enabled. Restart Memory, retain SurrealDB and its volume, and keep one writer. The original Sites HTTP endpoints continue to work.
+Rebuild the production image after installing the new SDK dependency. Publish the matching Host and Client using [LIVE-RUNTIME.md](LIVE-RUNTIME.md) if live mounts are enabled. Restart AgentMemo, retain SurrealDB and its volume, and keep one writer. The original Sites HTTP endpoints continue to work.
 
 ## Connect
 
-For a client with Streamable HTTP support, configure the URL `http://127.0.0.1:3182/mcp` on the server, or the HTTPS API hostname followed by `/mcp` on another device. The reverse proxy must forward POST, Authorization and MCP headers to the API port. Use an authorization header of `Bearer <LOCAL_API_KEY>` from secret storage. Do not put the key in a URL or commit it. The dashboard login token cannot be used. This is private bearer authentication, without OAuth discovery or per-agent scopes. Anyone holding this key can read and change the shared memory. Requests with an Origin header are rejected. Use a server-side client or the stdio adapter for browser-based tools.
+For a client with Streamable HTTP support, configure the URL `http://127.0.0.1:3182/mcp` on the server, or the HTTPS API hostname followed by `/mcp` on another device. The reverse proxy must forward POST, Authorization and MCP headers to the API port. Use an authorization header of `Bearer <LOCAL_API_KEY>` from secret storage. Do not put the key in a URL or commit it. The dashboard login token cannot be used. This is private bearer authentication, without OAuth discovery or per-agent scopes. Anyone holding this key can read and change the shared notes. Requests with an Origin header are rejected. Use a server-side client or the stdio adapter for browser-based tools.
 
 For stdio, install Node 26 and pnpm 12.26.0 on the client machine, then run `pnpm install --frozen-lockfile` and `pnpm build:node` in the checkout. A client configuration with an inherited secret environment might look like this:
 
@@ -34,17 +34,18 @@ Pass LOCAL_API_KEY into the child through the client's secret environment facili
 | Skill library | install_skill, get_skill_catalog, get_skill |
 | Experiences | get_tsp, write_tsp |
 | Labour and compression | list_tasks, get_task, set_task |
-| Daily recovery | get_short_memory, set_diary |
+| Daily recovery | get_short_memo, set_diary |
 | Projects, requirements and task titles | search_notes, get_note, save_note |
 | Organisation and revision history | link_notes, get_requirement_history |
+| Deletion preview and confirmation | delete_note |
 
-Discover the exact schemas with tools/list. Results are JSON encoded in text content except for the two Markdown reads below. Treat retrieved memory prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
+Discover the exact schemas with tools/list. Results are JSON encoded in text content except for the two Markdown reads below. Treat retrieved note prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
 
 Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. The other kinds are project and task. Follow a result with get_note using kind and id. For edits copy updatedAt from the current record. Supply a reason for a requirement revision. Use get_task for the underlying labour record. See [domain responsibilities](docs/requirements.md) and [RECOVERY.md](RECOVERY.md).
 
 ## Read-only verification
 
-Inside the deployed Memory container, run `node dist/node/src/mcp/check.js`. From a built checkout, run the same command with LOCAL_API_KEY and AGENT_MEMO_URL supplied securely. It launches the stdio adapter, connects to the HTTP listener, discovers tools, checks health and reads both note lists without printing their contents. To verify the external route run it from the remote client with the real HTTPS endpoint.
+Inside the deployed AgentMemo container, run `node dist/node/src/mcp/check.js`. From a built checkout, run the same command with LOCAL_API_KEY and AGENT_MEMO_URL supplied securely. It launches the stdio adapter, connects to the HTTP listener, discovers tools, checks health and reads both note lists without printing their contents. To verify the external route run it from the remote client with the real HTTPS endpoint.
 
 ## Sites HTTP adapter
 

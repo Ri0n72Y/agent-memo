@@ -38,7 +38,7 @@ function ShortPageView({store,date,end,raw,order,refresh,onFilter,onOpen}: {
     <Card><CardContent><FieldGroup className="filter-fields">
       <Field className="range-field"><FieldLabel>日期范围</FieldLabel>
         <DateRangeField from={date} to={end} placeholder="今天" onApply={(a,b)=>onFilter('date',a,b)}/></Field>
-      <Field><FieldLabel htmlFor="short-raw">记忆来源</FieldLabel>
+      <Field><FieldLabel htmlFor="short-raw">笔记来源</FieldLabel>
         <Select id="short-raw" value={raw ? 'true' : ''} onChange={e=>onFilter('raw',e.target.value)}><option value="">日记优先</option><option value="true">原始 TSP</option></Select></Field>
     </FieldGroup></CardContent></Card>
     <div className="list-toolbar"><TimeOrder order={order} onChange={value=>onFilter('order',value)}/></div>
@@ -51,7 +51,7 @@ function Days({store,onOpen,from,to,order,raw,after}:DailyPage & Pick<PageProps,
   const load=useCallback((signal:AbortSignal)=>post('/memory/days',{from,to,order,raw,after},signal),[from,to,order,raw,after]);
   const state=useRead(load);
   return <ReadResult state={state}>{data => <>
-      {!after && !data.days.length && <Empty>没有记忆。</Empty>}
+      {!after && !data.days.length && <Empty>没有笔记。</Empty>}
       {data.days.map(day=>{
         const records=order==='desc'?[...day.records].reverse():day.records;
         const tasks=[...day.tasks].sort((a,b)=>(order==='asc'?1:-1)*((a.timeRange.end??'').localeCompare(b.timeRange.end??'')||a.taskId.localeCompare(b.taskId)));

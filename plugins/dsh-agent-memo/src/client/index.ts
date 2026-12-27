@@ -11,8 +11,8 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id,
     kind: 'agent-memo',
-    title: () => '会话记忆',
-    guide: [{ id: 'open', order: 35, title: () => '会话记忆', description: () => '查看本会话的 TSP 和压缩摘要' }],
+    title: () => '会话笔记',
+    guide: [{ id: 'open', order: 35, title: () => '会话笔记', description: () => '查看本会话的 TSP 和压缩摘要' }],
   }), 'dsh-agent-memo: tab type')
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab',

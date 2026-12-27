@@ -37,7 +37,7 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
 /** Stateless Streamable HTTP. Keep service references local to this Cordis generation. */
 export function createMcp({tsp,tasks,catalog,short,records,health}:Services) {
   const tools = [
-    tool('ping_local','Check the memory database.',z.strictObject({}),true,async()=>{await health();return {ok:true};}),
+    tool('ping_local','Check the AgentMemo database.',z.strictObject({}),true,async()=>{await health();return {ok:true};}),
     tool('get_skill_catalog','Generate Markdown project instructions for the selected local skills. Pass names in display order.',catalogSchema,true,skillCatalog),
     tool('install_skill','Install SKILL.md, or add a Markdown reference to an existing skill by supplying both name and reference (file.md or references/file.md, omit leading ./). Supply exactly one of content (Markdown) or url (raw.githubusercontent.com Markdown). Existing files are never replaced.',installSkillSchema,false,installSkill),
     tool('get_skill','Read SKILL.md by name, or pass reference (file.md or references/file.md, omit leading ./) to read just that Markdown file.',getSkillSchema,true,getSkill),
@@ -47,7 +47,7 @@ export function createMcp({tsp,tasks,catalog,short,records,health}:Services) {
     tool('list_tasks','Page by UUID with afterTaskId, or request chronological order.',listTasksSchema,true,x=>catalog.listTasks(x)),
     tool('get_task','Resume from summary and new records. includeTSP overrides default expansion of new only.',getTaskSummarySchema,true,x=>tasks.get(x)),
     tool('set_task','Read task_summary first. Omit new during compression to preserve incoming references. Providing both lists replaces membership.',setTaskSummarySchema,false,async x=>({ok:true,taskId:await tasks.set(x)})),
-    tool('get_short_memory','Recover yesterday and today, a date or a range. Use raw for sources and format json for structured references.',getShortMemorySchema,true,x=>short.get(x)),
+    tool('get_short_memo','Read notes for yesterday and today, a date or a range. Use raw for sources and format json for structured references.',getShortMemorySchema,true,x=>short.get(x)),
     tool('set_diary','Create or replace the diary for one calendar date. Include useful reflections in summary.',diarySchema,false,x=>short.setDiary(x)),
     tool('search_notes','Find project, requirement or task notes by keyword. Use empty query for all and offset 0, 10, ...',searchSchema,true,x=>records.search(x)),
     tool('get_note','Read one project, requirement or task with its links. Use get_task for full Task experiences.',readSchema,true,x=>records.read(x)),

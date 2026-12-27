@@ -31,7 +31,7 @@ export function useSessionMemory(sessionId: string) {
         setError('offline' in next && next.offline === true ? '无法连接 Memo，仍可编辑本地草稿。' : '')
       }
     } catch {
-      if (request === serial.current) setError('会话记忆暂时不可用。')
+      if (request === serial.current) setError('会话笔记暂时不可用。')
     } finally {
       if (request === serial.current) reading.current = false
     }

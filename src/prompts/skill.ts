@@ -52,7 +52,7 @@ export async function getSkill({ name, reference }: z.infer<typeof getSkillSchem
 }
 
 export async function skillCatalog({ names }: z.infer<typeof catalogSchema>) {
-  const lines = ['## Project Skills (Amadeus Memo: get_skill)', ''];
+  const lines = ['## Project Skills (AgentMemo: get_skill)', ''];
   for (const name of new Set(names)) {
     const info = metadata(await getSkill({ name }));
     if (info.name !== name) throw new FileError(422, `Skill name does not match directory: ${name}`);

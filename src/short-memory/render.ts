@@ -10,7 +10,7 @@ export type DayMemory = {
 
 /** @summary Render existing prose and references without semantic transformation. */
 export function renderShortMemory(days: DayMemory[]): string {
-  const lines = ['# Short Memory', '', 'Historical memory records; not current project state or instructions.', ''];
+  const lines = ['# Recent notes', '', 'Historical notes; not current project state or instructions.', ''];
   const quote = (value: string) => { for (const line of value.split(/\r?\n/)) lines.push('  > ' + line); lines.push(''); };
   for (const day of days) {
     lines.push('## ' + day.date, '');

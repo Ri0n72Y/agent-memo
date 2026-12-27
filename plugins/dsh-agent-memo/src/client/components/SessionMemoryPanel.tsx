@@ -14,7 +14,7 @@ export function SessionMemoryPanel({ sessionId }: PanelProps) {
 function SessionMemoryPanelContent({ sessionId }: { readonly sessionId: string }) {
   const { data, error, call, refresh, compress } = useSessionMemory(sessionId)
   return <section style={{ height: '100%', overflow: 'auto', padding: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', gap: 12 }}>
-    <header><strong>会话记忆</strong> <button type="button" onClick={() => void refresh(true)}>刷新</button></header>
+    <header><strong>会话笔记</strong> <button type="button" onClick={() => void refresh(true)}>刷新</button></header>
     {error && <p role="alert">{error}</p>}
     {[...(data?.drafts ?? [])].sort((a, b) => b.turn - a.turn).map(draft =>
       <DraftCard key={draft.turn} draft={draft} call={call} refresh={() => refresh()} />)}
