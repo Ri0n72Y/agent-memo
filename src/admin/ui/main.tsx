@@ -53,20 +53,20 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
 /** @summary Persistent sidebar and route-driven workspace layout. */
 function MemoryView({ page, debugOnly, onRefresh, children }: { page: Page; debugOnly: boolean; onRefresh: () => void; children: ReactNode }) {
   return <div className="shell">
-    <aside className="sidebar"><div className="brand"><span className="mark" aria-hidden="true">A</span><div><strong>agent-memo</strong><small>记事本</small></div></div>
-      <nav aria-label="Memory" className="stack">
-        {!debugOnly && <><p className="eyebrow">记忆</p>{memoryPages.map(p => <NavLink key={p} end to={p} className="nav-link">{pages[p].title}</NavLink>)}</>}
+    <aside className="sidebar"><div className="brand"><span className="mark" aria-hidden="true">A</span><div><strong>AgentMemo</strong><small>记事本</small></div></div>
+      <nav aria-label="笔记" className="stack">
+        {!debugOnly && <><p className="eyebrow">笔记</p>{memoryPages.map(p => <NavLink key={p} end to={p} className="nav-link">{pages[p].title}</NavLink>)}</>}
         <p className="eyebrow">系统</p><NavLink end to="/debug" className="nav-link">调试终端</NavLink>
-      </nav><p className="private">私有 · 记忆管理</p>
+      </nav><p className="private">私有 · 笔记管理</p>
     </aside>
-    <main><header className="page-header"><div><p className="eyebrow">记忆管理</p><h1>{pages[page].title}</h1><p className="muted">{pages[page].description}</p></div>
-      {page !== '/debug' && <IconButton icon="refresh" label="刷新记忆" onClick={onRefresh}/>}
+    <main><header className="page-header"><div><p className="eyebrow">笔记管理</p><h1>{pages[page].title}</h1><p className="muted">{pages[page].description}</p></div>
+      {page !== '/debug' && <IconButton icon="refresh" label="刷新笔记" onClick={onRefresh}/>}
     </header>{children}</main>
   </div>;
 }
 
 const root = document.getElementById('root');
-if(!root) throw new Error('Memory console root missing.');
+if(!root) throw new Error('note console root missing.');
 const renderer=createRoot(root);
 renderer.render(<Skeleton/>);
 const debugOnly=document.body.dataset.debugOnly==='true';

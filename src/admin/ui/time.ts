@@ -1,7 +1,7 @@
 export const memoryZone=decodeURIComponent(document.body.dataset.zone ?? 'UTC');
 import type { TaskTimeRange } from '../../task-summary/time.ts';
 
-/** Display only: preserve source timestamps and never reinterpret date-only memory keys. */
+/** Display only: preserve source timestamps and never reinterpret date-only note keys. */
 export function displayTime(value:string|null|undefined,timeZone?:string) {
   if(!value) return '未知时间';
   const date=new Date(value);

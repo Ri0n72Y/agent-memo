@@ -22,18 +22,18 @@ async function entries(path: string, optional = false) {
 }
 async function json(path: string): Promise<unknown> {
   const stat = await lstat(path);
-  if (!stat.isFile() || stat.size > 1024 * 1024) throw new Error('Invalid legacy memory file.');
+  if (!stat.isFile() || stat.size > 1024 * 1024) throw new Error('Invalid legacy note file.');
   return JSON.parse(await readFile(path, 'utf8'));
 }
 /** @summary Classify failures without exposing record bodies, credentials or raw exceptions. */
 function failureReason(error: unknown): string {
   if (error instanceof ZodError) return 'Invalid canonical record schema.';
   if (error instanceof SyntaxError) return 'Invalid JSON.';
-  if (error instanceof FileError) return 'Memory validation rejected the record (HTTP '+error.status+').';
+  if (error instanceof FileError) return 'note validation rejected the record (HTTP '+error.status+').';
   if (error instanceof Error) {
     const safe = [
       'Usage: pnpm migrate PATH_TO_FS_ROOT',
-      'Expected a real directory.', 'Invalid legacy memory file.', 'Invalid import root.',
+      'Expected a real directory.', 'Invalid legacy note file.', 'Invalid import root.',
       'Unexpected Session directory.', 'Invalid Session encoding.', 'Unexpected TSP file.',
       'Duplicate or mismatched source identity.', 'Unexpected Task Summary file.',
       'Invalid Task identity or missing source.', 'Conflicting TSP in destination.',

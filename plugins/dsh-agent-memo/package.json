@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Session TSP drafts and memory for DeepSeek Harness",
+  "description": "AgentMemo session notes and TSP drafts for DeepSeek Harness",
   "exports": {
     ".": {
       "types": "./lib/index.d.ts",

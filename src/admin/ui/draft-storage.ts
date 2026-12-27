@@ -20,7 +20,7 @@ function retainUnchanged(name:string, value:string) {
   sessionStorage.setItem(name,JSON.stringify(previous));
 }
 
-/** @summary Isolate optional browser storage failures from authoritative memory actions. */
+/** @summary Isolate optional browser storage failures from authoritative note actions. */
 export const draftStorage: StateStorage = {
   getItem(name) {
     if (useDraftStorageFailed.getState()) return null;

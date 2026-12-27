@@ -9,7 +9,7 @@ import { initializeDatabase } from './database/initialize.ts';
 import { normalizeIdentifiedTurn } from './tsp/time.ts';
 import { readDatabaseConfig } from './config.ts';
 
-// This acceptance writes TSPs, Tasks and diaries. NEVER run on a real memory database.
+// This acceptance writes TSPs, Tasks and diaries. NEVER run on a real note database.
 assert.equal(process.env.MEMORY_ENV, 'test', 'Use the isolated .env.test environment; production is not a test target.');
 const args=process.argv.slice(2);
 const verifyDate=args[0]==='--verify-diary' && args.length===2 ? args[1] : undefined;

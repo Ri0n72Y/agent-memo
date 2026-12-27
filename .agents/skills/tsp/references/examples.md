@@ -30,7 +30,7 @@ Situation: I assumed the client caused a listing error. The user's logs showed t
 
 **Better:** 我起初以为列表错误来自客户端，用户的日志指出是数据库查询失败。我修正了判断并给出新的查询，结果还要等实际执行确认。
 
-Do not compress away the correction or turn a proposal into completed work. A genuinely unresolved result belongs in memory; self-justification does not.
+Do not compress away the correction or turn a proposal into completed work. A genuinely unresolved result belongs in the notes; self-justification does not.
 
 ## 4. A more substantial design discussion
 
