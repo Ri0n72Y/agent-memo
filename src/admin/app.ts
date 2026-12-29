@@ -16,7 +16,7 @@ import { listTurnsSchema } from '../short-memory/protocol.ts';
 import { createMemoryRoutes, createTspRoutes } from '../memory-routes.ts';
 import type { TspService } from '../tsp/service.ts';
 import { renameTaskSchema } from '../records/protocol.ts';
-import { compressTaskSummarySchema } from '../task-summary/protocol.ts';
+import { editTaskSummarySchema } from '../task-summary/protocol.ts';
 type TaskSummaryService=ReturnType<typeof import('../database/tasks.ts').createTasks>;
 import type { ShortMemoryService } from '../short-memory/service.ts';
 import type { Catalog } from '../database/catalog.ts';
@@ -69,7 +69,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
     return c.json(diagnostics.getDebugLogs(c.req.query('instance'), after));
   });
   if (memory) {
-    app.post('/memory/tasks/edit',zValidator('json',renameTaskSchema.or(compressTaskSummarySchema.required({previous:true}))),async c=>{
+    app.post('/memory/tasks/edit',zValidator('json',renameTaskSchema.or(editTaskSummarySchema)),async c=>{
       const edit=c.req.valid('json');
       if ('kind' in edit) await memory.tasks.rename(edit);
       else await memory.tasks.set(edit);

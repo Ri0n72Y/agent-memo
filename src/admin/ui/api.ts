@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Catalog } from '../../database/catalog.ts';
 import type { ShortMemoryService } from '../../short-memory/service.ts';
 import type { StoredTurn, WriteTsp } from '../../tsp/protocol.ts';
-import type { GetTaskSummary, TaskRead, SetTaskSummary } from '../../task-summary/protocol.ts';
+import type { GetTaskSummary, TaskRead, EditTaskSummary } from '../../task-summary/protocol.ts';
 import type { GetShortMemory, ListTurns, ListTasks } from '../../short-memory/protocol.ts';
 
 type Result<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
@@ -26,7 +26,7 @@ type Routes = {
   '/memory/tasks/list': [Partial<ListTasks>, Result<Catalog['listTasks']> & {projects:Result<Catalog['projectsForTasks']>}];
   '/task/list': [Partial<ListTasks>, Result<Catalog['listTasks']>];
   '/task/get': [GetTaskSummary, TaskRead];
-  '/memory/tasks/edit': [SetTaskSummary | Extract<import('../../records/protocol.ts').Save,{kind:'task'}>, { ok: true }];
+  '/memory/tasks/edit': [EditTaskSummary | Extract<import('../../records/protocol.ts').Save,{kind:'task'}>, { ok: true }];
   '/short-memory/get': [GetShortMemory & {format:'json'}, Extract<Result<ShortMemoryService['get']>,{format:'json'}>];
   '/diary/set': [{date:string;summary:string}, Result<ShortMemoryService['setDiary']>];
 };
