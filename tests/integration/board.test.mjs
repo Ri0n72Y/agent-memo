@@ -1,6 +1,8 @@
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,execFileSync} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {createServer} from 'node:net';
@@ -43,40 +45,93 @@ async function call(path,input,expected=200){
   if(r.ok)return r.json();
 }
 const query=input=>call('/notebook/board',input);
-const window={from:'2026-12-21',to:'2026-12-27'};
-test('weekly progress selects the last local-day event per task and independent work',async()=>{
-  async function turn(n,time,summary){
-    return (await call('/tsp/write',{sessionId:'board-test',turn:n,timestamp:time,summary})).turnId;
-  }
-  const a=await turn(1,'2026-12-20T16:00:00.000Z','opening');
-  const b=await turn(2,'2026-12-27T15:59:59.000Z','review');
-  const c=await turn(3,'2026-12-27T16:00:00.000Z','future');
-  await turn(4,'2026-12-22T00:00:00.000Z','independent');
-  for(const [title,ids] of [['active',[a,b,c]],['inactive',[c]]]){
-    const project=await call('/notebook/save',{kind:'project',title,summary:'context',content:'private body'});
-    const task=await call('/task/set',{summary:'current context',summarized:ids,new:[]});
-    await call('/notebook/link',{from:{kind:'task',id:task.taskId},to:{kind:'project',id:project.id},attach:true});
-  }
-  const result=await query(window);
-  assert.deepEqual(result.projects.map(p=>p.title),['active']);
-  assert.deepEqual(result.projects[0].items.map(i=>[i.currentSummary,i.latest.turnId,i.latest.summary]),[['current context',b,'review']]);
-  assert.deepEqual(result.independent.map(i=>i.summary),['independent']);
-  assert.doesNotMatch(JSON.stringify(result),/future|private body|opening/);
+
+// Public inputs only. Each scenario owns its records and date range.
+async function experience(timestamp,summary){
+  const {turnId}=await call('/tsp/write',{sessionId:randomUUID(),turn:1,timestamp,summary});
+  return turnId;
+}
+async function project(title){
+  const {id}=await call('/notebook/save',{kind:'project',title,summary:'context',content:'private body'});
+  return {kind:'project',id};
+}
+async function task(turnIds,...targets){
+  const {taskId:id}=await call('/task/set',{summary:null,summarized:[],new:turnIds});
+  const from={kind:'task',id};
+  for(const to of targets)await call('/notebook/link',{from,to,attach:true});
+  return from;
+}
+const status=(target,status)=>call('/notebook/board/status',{...target,status});
+
+test('weekly progress uses local event time, includes both boundaries and omits unrelated history',async()=>{
+  const active=await project('active');
+  const future=await experience('2026-12-27T16:00:00.000Z','future');
+  await task([future],await project('inactive'));
+  const review=await experience('2026-12-27T15:59:59.999Z','review');
+  const earlier=await experience('2026-12-22T00:00:00.000Z','older draft');
+  const work=await task([review,earlier,future],active);
+  await call('/task/set',{taskId:work.id,summary:'current context',summarized:[earlier],new:[review,future]});
+  const opening=await experience('2026-12-20T16:00:00.000Z','independent');
+  await experience('2026-12-20T15:59:59.999Z','before range');
+
+  const result=await query({from:'2026-12-21',to:'2026-12-27'});
+  assert.deepEqual(result.projects.map(p=>[p.id,p.title,p.summary]),[[active.id,'active','context']]);
+  assert.deepEqual(result.projects[0].items.map(i=>[i.id,i.currentSummary,i.latest.turnId,i.latest.summary]),
+    [[work.id,'current context',review,'review']]);
+  assert.deepEqual(result.independent.map(i=>[i.turnId,i.summary]),[[opening,'independent']]);
+  assert.deepEqual(result.unassigned,[]);
+  assert.doesNotMatch(JSON.stringify(result),/future|private body|older draft|before range|"summarized"|"new"/);
 });
-test('status and prose change independently, including pending requirements without activity',async()=>{
+
+test('editing a requirement preserves its pending status; moving it leaves the note untouched',async()=>{
   const note={kind:'requirement',title:'export',content:'first'};
   const {id}=await call('/notebook/save',note);
   const target={kind:note.kind,id};
-  const before=await call('/notebook/read',target);
-  await call('/notebook/board/status',{...target,status:'todo'});
-  assert.deepEqual(await call('/notebook/read',target),before);
-  await call('/notebook/save',{...note,id,updatedAt:before.record.updatedAt,content:'second',reason:'clarify'});
-  assert.deepEqual((await query({status:['todo']})).unassigned.map(i=>i.id),[id]);
-  await call('/notebook/board/status',{...target,status:'done'});
+  const read=async()=> (await call('/notebook/read',target)).record;
+  const before=await read();
+  await status(target,'todo');
+  await call('/notebook/save',{...note,id,updatedAt:before.updatedAt,content:'second',reason:'clarify'});
+  const edited=await read();
+  assert.equal(edited.content,'second');
+  const pending=await query({status:['todo']});
+  assert.deepEqual(pending.unassigned.map(i=>[i.id,i.status]),[[id,'todo']]);
+  await status(target,'done');
   assert.deepEqual((await query({status:['todo']})).unassigned,[]);
-  await call('/notebook/board/status',{...target,kind:'project',status:'done'},400);
+  assert.deepEqual((await query({status:['done']})).unassigned.map(i=>i.id),[id]);
+  const moved=await read();
+  assert.deepEqual([moved.title,moved.content,moved.updatedAt],[note.title,'second',edited.updatedAt]);
 });
-test('headless provides authenticated data only, separate console serves Board with the same session',async()=>{
+
+test('compressing a task preserves status; clearing status preserves its activity and links',async()=>{
+  const turn=await experience('2026-10-01T00:00:00.000Z','initial');
+  const p=await project('compression');
+  const work=await task([turn],p);
+  await status(work,'doing');
+  await call('/task/set',{taskId:work.id,summary:'compressed',summarized:[turn],new:[]});
+  const filter={projectId:p.id,status:['doing']};
+  assert.deepEqual((await query(filter)).projects[0].items.map(i=>i.id),[work.id]);
+  await status(work,null);
+  assert.deepEqual((await query(filter)).projects,[]);
+  const result=await query({projectId:p.id,from:'2026-10-01',to:'2026-10-01'});
+  assert.deepEqual(result.projects[0].items.map(i=>[i.status,i.currentSummary,i.latest.turnId]),[[null,'compressed',turn]]);
+  await call('/notebook/board/status',{...p,status:'done'},400);
+});
+
+test('a shared requirement reports only the progress of the selected project',async()=>{
+  const {id}=await call('/notebook/save',{kind:'requirement',title:'both',content:'shared'});
+  const req={kind:'requirement',id};
+  await status(req,'doing');
+  const a=await project('A'), b=await project('B');
+  await task([await experience('2026-11-01T00:00:00.000Z','design')],a,req);
+  await task([await experience('2026-11-02T00:00:00.000Z','build')],b,req);
+  const filter={from:'2026-11-01',to:'2026-11-02',status:['doing']};
+  const progress=async q=>(await query(q)).projects.flatMap(p=>
+    p.items.map(i=>[p.title,i.id,i.latest.summary])).sort();
+  assert.deepEqual(await progress(filter),[['A',id,'design'],['B',id,'build']]);
+  assert.deepEqual(await progress({...filter,projectId:a.id}),[['A',id,'design']]);
+});
+
+test('headless provides authenticated data only, separate console serves Board with its own authenticated session',async()=>{
   const auth=await fetch(admin+'/'+launch,{redirect:'manual'});
   const cookie=auth.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(admin+'/board',{headers:{cookie}})).status,404);
@@ -87,31 +142,41 @@ test('headless provides authenticated data only, separate console serves Board w
   assert.equal((await fetch(base+'/board',{headers:{cookie}})).status,401);
   const login=await fetch(base+'/'+launch,{redirect:'manual'});
   const session=login.headers.get('set-cookie').split(';')[0];
-  assert.match(await (await fetch(base+'/board',{headers:{cookie:session}})).text(),/data-client-build/);
+  const page=await fetch(base+'/board',{headers:{cookie:session}});
+  assert.equal(page.status,200);
+  assert.match(page.headers.get('content-type'),/^text\/html/);
+  const manifest=await fetch(base+'/client-plugins',{headers:{cookie:session}});
+  const plugin=(await manifest.json()).pages['/board'];
+  assert.ok(plugin,'Console must publish the Board plugin');
+  const asset=await fetch(base+plugin,{headers:{cookie:session}});
+  assert.equal(asset.status,200);
+  assert.match(asset.headers.get('content-type'),/javascript/);
   const {id}=await call('/notebook/save',{kind:'requirement',title:'console fixture',content:'independent'});
   await call('/notebook/board/status',{kind:'requirement',id,status:'maintenance'});
   const r=await fetch(base+'/memory/board',{method:'POST',headers:{cookie:session,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({status:["maintenance"]})});
+  assert.equal(r.status,200);
   assert.deepEqual((await r.json()).unassigned.map(i=>i.id),[id]);
 });
 
-test('shared requirements report progress within their own project; task edits preserve status',async()=>{
-  const req=await call('/notebook/save',{kind:'requirement',title:'both',content:'shared'});
-  await call('/notebook/board/status',{kind:'requirement',id:req.id,status:'doing'});
-  for(const turn of [1,2]){
-    const {turnId}=await call('/tsp/write',{sessionId:'two-projects',turn,timestamp:'2026-12-2'+turn+'T12:00:00.000Z',summary:'step '+turn});
-    const {taskId:id}=await call('/task/set',{summary:null,summarized:[],new:[turnId]});
-    const from={kind:'task',id};
-    await call('/notebook/board/status',{...from,status:'doing'});
-    await call('/task/set',{taskId:id,summary:'changed',summarized:[turnId],new:[]});
-    assert.ok((await query({status:['doing']})).unassigned.some(i=>i.id===id));
-    await call('/notebook/board/status',{...from,status:null});
-    assert.ok(!(await query({status:['doing']})).unassigned.some(i=>i.id===id));
-    const project=await call('/notebook/save',{kind:'project',title:'P'+turn,summary:'context',content:'body'});
-    for(const to of [{kind:'project',id:project.id},{kind:'requirement',id:req.id}])await call('/notebook/link',{from,to,attach:true});
+test('MCP returns scoped progress and never substitutes raw notes for missing diaries',async t=>{
+  const day='2026-09-08';
+  const turn=await experience(day+'T00:00:00.000Z','source text');
+  const client=new Client({name:'board-consumer',version:'1'});
+  t.after(()=>client.close());
+  await client.connect(new StdioClientTransport({
+    command:process.execPath,args:['dist/node/src/mcp/stdio.js'],
+    env:{AGENT_MEMO_URL:api+'/mcp',LOCAL_API_KEY:key},
+  }));
+  const names=(await client.listTools()).tools.map(tool=>tool.name);
+  assert.ok(!names.includes('list_tasks')&&!names.includes('search_notes'));
+  async function read(name,args){
+    const result=await client.callTool({name,arguments:args});
+    assert.ok(!result.isError,name);
+    return JSON.parse(result.content[0].text);
   }
-  const {projects}=await query({...window,status:['doing']});
-  assert.deepEqual(projects.map(p=>[p.title,p.items[0].latest.summary]).sort(),[['P1','step 1'],['P2','step 2']]);
-});
-test('model-facing discovery works through both MCP transports',()=>{
-  execFileSync(process.execPath,['dist/node/src/mcp/check.js'],{env:{...process.env,AGENT_MEMO_URL:api+'/mcp',LOCAL_API_KEY:key},timeout:15000,stdio:'ignore'});
+  const progress=await read('get_board',{from:day,to:day});
+  assert.deepEqual(progress.independent.map(i=>i.turnId),[turn]);
+  assert.deepEqual(await read('get_short_memo',{date:day}),[{date:day,summary:null}]);
+  assert.equal((await read('get_tsp',{turnId:turn})).records[0].summary,'source text');
+  assert.ok((await client.callTool({name:'get_tsp',arguments:{sessionId:'any'}})).isError);
 });
