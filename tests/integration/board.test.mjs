@@ -155,7 +155,12 @@ test('headless provides authenticated data only, separate console serves Board w
   assert.equal(page.status,200);
   assert.match(page.headers.get('content-type'),/^text\/html/);
   const manifest=await fetch(base+'/client-plugins',{headers:{cookie:session}});
-  const plugin=(await manifest.json()).pages['/board'];
+  const {pages}=await manifest.json();
+  for(const path of ['/','/short']){
+    assert.equal((await fetch(base+path,{headers:{cookie:session}})).status,200);
+  }
+  assert.ok(pages['/short'] && pages['/short']!==pages['/board']);
+  const plugin=pages['/board'];
   assert.ok(plugin,'Console must publish the Board plugin');
   const asset=await fetch(base+plugin,{headers:{cookie:session}});
   assert.equal(asset.status,200);
