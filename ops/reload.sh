@@ -19,8 +19,19 @@ for pair in host:/app/dist/host admin:/app/dist/admin prompts:/app/prompts; do
   fi
 done
 # Immutable dependencies and launcher must match the live image.
-host_hash=$(sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml src/start.ts)
-image_hash=$("${compose[@]}" exec -T memory sh -c 'test "$MEMORY_LIVE" = 1 && cd /app && sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml src/start.ts')
+# Test commands are not executed in the runtime image. Keep lifecycle and build scripts protected.
+fingerprint='
+  const fs = require("node:fs");
+  const pkg = JSON.parse(fs.readFileSync("package.json","utf8"));
+  for (const key of Object.keys(pkg.scripts ?? {})) {
+    if (key === "test" || key.startsWith("test:")) delete pkg.scripts[key];
+  }
+  const digest = data => require("node:crypto").createHash("sha256").update(data).digest("hex");
+  console.log(digest(JSON.stringify(pkg)));
+  for (const path of ["pnpm-lock.yaml","pnpm-workspace.yaml","src/start.ts"]) console.log(digest(fs.readFileSync(path)));
+'
+host_hash=$(node -e "$fingerprint")
+image_hash=$("${compose[@]}" exec -T memory sh -c 'test "$MEMORY_LIVE" = 1 && cd /app && node -e "$1"' sh "$fingerprint")
 if [[ "$host_hash" != "$image_hash" ]]; then
   echo "Dependencies or launcher changed; rebuild the Memory image instead of hot reloading." >&2; exit 1
 fi

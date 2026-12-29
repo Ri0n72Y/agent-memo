@@ -7,10 +7,12 @@ The service lets an agent resume work after losing its conversation context. The
 AgentMemo stores external notes. When asked to recover from both sources, consult available Harness context and AgentMemo notes independently. Report any unavailable source.
 
 1. Query get_board for the requested project, status or time period. Follow an exact Task ID with get_task only for missing detail. A null summary is valid.
-2. To verify a historical conclusion, request `fields: ["summarized"]` with `includeTSP: false`, then retrieve the needed source with `get_tsp({turnId})`. Alternatively inspect one session or a bounded source/time range. A Turn ID identifies a record that can be revised, not an immutable revision.
-3. For a daily view, call `get_short_memo` with `{}` to read yesterday and today in the configured zone. Today is raw by default. Explicit dates prefer diaries. Request `format: "json"` for structured references and `raw: true` for the original records. Treat `needsDiary` as informational during inspection.
+2. To verify a historical conclusion, request `fields: ["summarized"]` with `includeTSP: false`, then retrieve the needed source with `get_tsp({turnId})`. A Turn ID identifies a record that can be revised, not an immutable revision.
+3. Use `get_short_memo` for diary summaries only. Pass `{}` for yesterday and today, `{date}` for one day, or paired inclusive `{from,to}`. A missing diary returns null. For work progress use `get_board`.
 
 ## Repeatable checks on an existing private corpus
+
+For raw days and paged queries use the Console or authenticated HTTP routes (`/short-memory/get` and `/tsp/get`). The MCP tools do not expose raw day selection or session pagination.
 
 - Confirm health with `ping_local`. Pick a known task and compare the IDs and order of its expanded new records with its new list. Verify at least one summarized reference resolves by ID.
 - Pick a day with a diary and known Task membership. Compare the diary and raw views. The diary omits raw prose, and the same related Task IDs should appear in both views on a stable corpus. Check one raw record against its direct lookup. A task's span covers all of its sources, including dates outside the selected day.

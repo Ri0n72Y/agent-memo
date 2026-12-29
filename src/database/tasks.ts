@@ -49,7 +49,7 @@ export function createTasks(db:Database,state:WriteState,debug:DebugLog) {
       const parsed = getTaskSummarySchema.safeParse(input);
       if (!parsed.success) throw new FileError(400, 'Invalid Task Summary arguments.');
       const taskId = parsed.data.taskId.toLowerCase();
-      return serialize(async () => {
+      return state.readSerially(async () => {
         const selected = ['taskId', ...parsed.data.fields.map(field => field === 'new' ? '`new`' : field)].join(', ');
         const rows = await db.rows('SELECT ' + selected + ' FROM type::record("task_summary", $id);', { id: taskId });
         if (!rows.length) throw new FileError(404, 'Task does not exist.');

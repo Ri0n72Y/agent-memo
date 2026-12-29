@@ -82,10 +82,10 @@ Board owns one optional status on Task and Requirement. POST /notebook/board acc
 
 The combined service remains the default. For a headless runtime build with pnpm build:host, provide the normal Host configuration and run MEMORY_HEADLESS=1 pnpm start. The authenticated admin API still listens. dist/admin can be absent. The standard combined Docker image still includes both builds. This release changes the startup graph and Compose configuration. Rebuild and restart instead of live reloading.
 
-On a separate machine build with pnpm build:admin. Copy the resulting dist/admin directory to a Node 26 machine. No Host or npm install is needed to run that directory. Forward the remote loopback admin port through a trusted local tunnel, for example SSH local forwarding of 13183 to 127.0.0.1:3183. Run this command from the copied directory.
+On a separate machine build with pnpm build:admin. Copy the resulting dist/admin directory to a Node 26 machine. No Host or npm install is needed to run that directory. Forward the remote loopback admin port through a trusted local tunnel, for example SSH local forwarding of 3183 to 127.0.0.1:3183. Keep the tunnel port equal to the Host admin port so the forwarded Host and Origin match. Only the browser-facing Console port may differ. Run this command from the copied directory.
 
 ```sh
-ADMIN_UPSTREAM=http://127.0.0.1:13183 ADMIN_PORT=3184 node console.mjs
+ADMIN_UPSTREAM=http://127.0.0.1:3183 ADMIN_PORT=3184 node console.mjs
 ```
 
 Use the Host launch URL privately with its origin changed to http://127.0.0.1:3184. Only connect to a trusted loopback tunnel. The Console checks its own origin and delegates authentication to the Host. Restarting the Console requires launching again.

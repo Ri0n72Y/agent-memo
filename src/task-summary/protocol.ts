@@ -26,6 +26,8 @@ export const compressTaskSummarySchema = z.object({
   taskId, summary: text, summarized: z.array(turnIdSchema).min(1)
     .refine(ids=>new Set(ids).size===ids.length,'Expected distinct covered Turn IDs.'),
 }).strict();
+export const editTaskSummarySchema = compressTaskSummarySchema.required({previous:true});
+export type EditTaskSummary = z.input<typeof editTaskSummarySchema>;
 export const setTaskSummarySchema = z.union([replaceTaskSummarySchema,compressTaskSummarySchema]);
 export const taskFieldNames = ['summary', 'summarized', 'new'] as const;
 export const getTaskSummarySchema = z.object({

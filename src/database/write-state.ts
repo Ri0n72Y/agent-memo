@@ -9,16 +9,23 @@ export async function createWriteState(db: Database) {
   if(floor && BigInt(floor.high)>last) last=BigInt(floor.high);
   let revision=0;
   let pending: Promise<unknown> = Promise.resolve();
-  function serialize<T>(work:()=>Promise<T>):Promise<T> {
-    const result=pending.then(work).finally(()=>{ revision++; });
+  function readSerially<T>(work:()=>Promise<T>):Promise<T> {
+    const result=pending.then(work);
     pending=result.then(()=>undefined,()=>undefined);
     return result;
+  }
+  function serialize<T>(work:()=>Promise<T>):Promise<T> {
+    // A failed write can still have reached the database.
+    return readSerially(async()=>{
+      try { return await work(); }
+      finally { revision++; }
+    });
   }
   // Call only within serialize; reserve before any potentially uncertain write.
   function allocateTurnId() {
     last=nextTurnId(last);
     return last.toString();
   }
-  return {serialize,allocateTurnId,revision:()=>revision};
+  return {serialize,readSerially,allocateTurnId,revision:()=>revision};
 }
 export type WriteState=Awaited<ReturnType<typeof createWriteState>>;

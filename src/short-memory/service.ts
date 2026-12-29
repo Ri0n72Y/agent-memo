@@ -54,7 +54,7 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
           days:days.map(({date,kind,needsDiary})=>({date,kind,needsDiary})),
           document:renderShortMemory(days)};
     if (Buffer.byteLength(JSON.stringify(result)) > maxBytes)
-      throw new FileError(413, 'Short Memory exceeds 4 MiB; read fewer days or page through get_tsp.');
+      throw new FileError(413, 'Short Memory exceeds 4 MiB; read fewer days or use the Console TSP list.');
     return result;
   }
   async function setDiary(input: Diary) {
