@@ -215,3 +215,23 @@ test('Board previews keep complete Unicode code points at the limit',async()=>{
   const {independent}=await query({from:'2026-10-01',to:'2026-10-01'});
   assert.deepEqual(independent.map(item=>item.summary),[prefix+'…',prefix+'甲']);
 });
+
+test('pool includes inactive tasks and unlinked requirements until scheduled, excluding completed work',async()=>{
+  const work=await task([await experience('2020-01-01T00:00:00Z','old context')]);
+  const {id}=await call('/notebook/save',{kind:'requirement',title:'unplanned',content:'scope'});
+  const req={kind:'requirement',id};
+  const pool=async()=> (await query({pool:true})).unassigned.map(i=>i.id);
+  const board=await query({pool:true});
+  const old=board.unassigned.find(item=>item.id===work.id);
+  assert.equal(old.sourcePreview,'old context');
+  assert.equal(old.latest,undefined);
+  const before=board.unassigned.map(item=>item.id);
+  assert.ok(before.includes(work.id)&&before.includes(id));
+  await status(work,'todo');
+  await status(req,'done');
+  const active=await pool();
+  assert.ok(!active.includes(work.id)&&!active.includes(id));
+  await status(work,null);
+  assert.ok((await pool()).includes(work.id));
+  await call('/notebook/board',{pool:true,status:['todo']},400);
+});

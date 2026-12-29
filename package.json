@@ -41,6 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@dnd-kit/react": "0.5.4",
     "@tsdown/css": "0.22.2",
     "@types/node": "^26.0.0",
     "@types/react": "19.2.2",

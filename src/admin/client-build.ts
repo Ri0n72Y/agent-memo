@@ -14,6 +14,7 @@ export type Page = keyof typeof pages;
 // specifiers through the document's native import map.
 export const runtimeEntries = {
   'react':'runtime/react.ts',
+  'react-dom':'runtime/react-dom.ts',
   '@radix-ui/react-tooltip':'runtime/tooltip.ts',
   '@radix-ui/react-popover':'runtime/popover.ts',
   'react/jsx-runtime':'runtime/jsx.ts',
