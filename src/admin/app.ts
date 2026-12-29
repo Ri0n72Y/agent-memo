@@ -1,12 +1,8 @@
+import {clientAssets,csp} from './assets.ts';
 import { storedRecordSchema, writeTspSchema } from '../tsp/protocol.ts';
 import { dailyPageSchema, listTasksSchema } from '../short-memory/protocol.ts';
 import { failureDetails } from '../failure.ts';
-import { access, readFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { packageRoot } from '../runtime/paths.ts';
-import { serveStatic } from '@hono/node-server/serve-static';
-import { assetPath, clientReleaseFile, isClientRelease } from './client-build.ts';
 import { Hono } from 'hono';
 import { createAdminAuth } from './auth.ts';
 import type { AdminAuth } from './auth.ts';
@@ -28,7 +24,6 @@ import type { Catalog } from '../database/catalog.ts';
 import type { RecordHandlers } from '../records/handlers.ts';
 import { createRecordRoutes } from '../records/routes.ts';
 
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 type MemoryPanel = { zone?:string; tsp: TspService; tasks: TaskSummaryService; short: ShortMemoryService; catalog: Catalog; records: RecordHandlers };
 
@@ -63,34 +58,7 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
   app.get('/session',c=>c.json({zone:memory?.zone??'UTC'}));
   if(process.env.MEMORY_HEADLESS!=='1'){
     const dist = new URL('dist/admin/',packageRoot);
-    await access(new URL('assets/',dist));
-    const readRelease=async()=>{
-      const release:unknown=JSON.parse(await readFile(new URL(clientReleaseFile,dist),'utf8'));
-      if(!isClientRelease(release)) throw new Error('Invalid completed Client release.');
-      return release;
-    };
-    await readRelease();
-    app.get('/client-plugins',async c=>c.json((await readRelease()).build));
-    for (const route of memory ? ['/', '/short', '/tsp', '/task', '/board', '/project', '/requirement', '/debug'] : ['/', '/debug']) {
-      app.get(route, async c => {
-        // HTML, import map and initial page graph come from one immutable snapshot.
-        const {html,build}=await readRelease();
-        const map=JSON.stringify({imports:build.imports});
-        // Authorize exactly this import map, not arbitrary inline scripts.
-        const hash=createHash('sha256').update(map).digest('base64');
-        c.header('Content-Security-Policy',csp.replace("script-src 'self'","script-src 'self' 'sha256-"+hash+"'"));
-        const initial=encodeURIComponent(JSON.stringify(build));
-        const page=html.replace('<head>','<head>\n<script type="importmap">'+map+'</script>')
-          .replace('<div id="root"></div>','<div id="root" data-client-build="'+initial+'"></div>');
-        return c.html(memory ? page.replace('<body>', '<body data-zone="'+encodeURIComponent(memory.zone ?? 'UTC')+'">') : page.replace('<body>', '<body data-debug-only="true">'));
-      });
-    }
-    app.get('/assets/:name', async (c, next) => {
-      // Only hashed build products, never sourcemaps, nested paths or arbitrary files.
-      if (!assetPath.test(c.req.path)) return c.notFound();
-      await next();
-      if (c.res.ok) c.header('Cache-Control', 'private, max-age=31536000, immutable');
-    }, serveStatic({ root: fileURLToPath(dist) }));
+    app.route('/',await clientAssets(dist,memory ? memory.zone??'UTC' : undefined));
   }
   app.get('/logs', c => {
     const raw = c.req.query('after') ?? '0';

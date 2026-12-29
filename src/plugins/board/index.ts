@@ -1,15 +1,14 @@
 import type {Context} from '@deepseek-ai/cordis';
 import type {} from '../../runtime/contracts.ts';
-import {orderKey} from '../../database/memory.ts';
+import {batches,orderKey} from '../../database/memory.ts';
 import {FileError} from '../../filesystem/types.ts';
 import {dayKey,dayStart,shiftDay} from '../../short-memory/dates.ts';
-import type {Board,Card,Change,Group,Query} from './protocol.ts';
+import type {Activity,Board,Card,Change,Group,Query} from './protocol.ts';
 
 export const name='amadeus-board';
 export const inject=['amadeusConfig','amadeusDatabase','amadeusCatalog','amadeusWriter'];
 const tables={task:'task_summary',requirement:'requirement'};
 type Entry={card?:Card;project?:string;turn?:string};
-const pageSize=20;
 const preview=(s:string)=>s.length>320?s.slice(0,319)+'…':s;
 
 export function createBoard(ctx:Context){
@@ -73,7 +72,7 @@ export function createBoard(ctx:Context){
         (activity?' AND requirementId IN $linked':'')+';',{states:q.status,linked:[...requirementTurns.keys()]}) as {requirementId:string;title:string;status:Change['status']}[];
       for(const r of rows)cards.push({kind:'requirement',id:r.requirementId,status:r.status,title:r.title,currentSummary:null});
     }
-    // Page visible cards, including one appearance per linked project.
+    // Group all matching cards, including one appearance per linked project.
     const entries:Entry[]=[];
     for(const card of cards){
       for(const project of projects.get(card.id)??['']){
@@ -85,30 +84,33 @@ export function createBoard(ctx:Context){
     if(!q.status&&!q.projectId)for(const turn of times.keys())if(!attached.has(turn))entries.push({turn});
     entries.sort((a,b)=>rank(a.turn)-rank(b.turn)||(a.card?.id??'').localeCompare(b.card?.id??'')||
       (a.project??'').localeCompare(b.project??''));
-    const offset=q.offset??0, page=entries.slice(offset,offset+pageSize);
-    return readPage(page,offset+pageSize<entries.length);
+    return aggregate(entries);
   }
 
-  // Only fetch prose for visible records. A task may appear in multiple projects.
-  async function readPage(page:Entry[],more:boolean):Promise<Board>{
-    const taskIds=new Set(page.flatMap(e=>e.card?.kind==='task'?[e.card.id]:[]));
+  async function aggregate(entries:Entry[]):Promise<Board>{
+    const taskIds=new Set(entries.flatMap(e=>e.card?.kind==='task'?[e.card.id]:[]));
     const summaries=new Map<string,string>();
-    if(taskIds.size){
+    for(const ids of batches([...taskIds],100)){
       const rows=await db.rows('SELECT taskId, summary FROM task_summary WHERE taskId IN $ids;',
-        {ids:[...taskIds]}) as {taskId:string;summary:string|null}[];
+        {ids}) as {taskId:string;summary:string|null}[];
       for(const row of rows)if(row.summary)summaries.set(row.taskId,preview(row.summary));
     }
-    const ids=new Set(page.flatMap(e=>e.project?[e.project]:[]));
+    const ids=new Set(entries.flatMap(e=>e.project?[e.project]:[]));
     const groups=new Map<string,Group>();
-    if(ids.size){
-      const rows=await db.rows('SELECT projectId,title,summary FROM project WHERE projectId IN $ids;',{ids:[...ids]}) as {projectId:string;title:string;summary:string}[];
+    for(const batch of batches([...ids],100)){
+      const rows=await db.rows('SELECT projectId,title,summary FROM project WHERE projectId IN $ids;',{ids:batch}) as {projectId:string;title:string;summary:string}[];
       for(const r of rows)groups.set(r.projectId,{id:r.projectId,title:r.title,summary:preview(r.summary),items:[]});
     }
-    const turns=await catalog.turnsByIds([...new Set(page.flatMap(e=>e.turn?[e.turn]:[]))]);
-    const result:Board={projects:[],independent:[],unassigned:[],more};
-    for(const {card,turn,project} of page){
-      const record=turns.find(t=>t.turnId===turn);
-      const item=record&&{turnId:record.turnId,summary:preview(record.summary)};
+    const turns=new Map<string,Activity>();
+    const turnIds=new Set(entries.flatMap(e=>e.turn?[e.turn]:[]));
+    for(const batch of batches([...turnIds],100)){
+      for(const {turnId,summary} of await catalog.turnsByIds(batch)){
+        turns.set(turnId,{turnId,summary:preview(summary)});
+      }
+    }
+    const result:Board={projects:[],independent:[],unassigned:[]};
+    for(const {card,turn,project} of entries){
+      const item=turn?turns.get(turn):undefined;
       if(!card){if(item)result.independent.push(item);continue}
       const visible={...card,...(item?{latest:item}:{})};
       if(card.kind==='task')visible.currentSummary=summaries.get(card.id)??null;

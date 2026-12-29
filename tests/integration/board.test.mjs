@@ -180,3 +180,16 @@ test('MCP returns scoped progress and never substitutes raw notes for missing di
   assert.equal((await read('get_tsp',{turnId:turn})).records[0].summary,'source text');
   assert.ok((await client.callTool({name:'get_tsp',arguments:{sessionId:'any'}})).isError);
 });
+
+test('progress groups every active task before returning, even across a busy project',async()=>{
+  const busy=await project('busy'),quiet=await project('quiet');
+  const old=await experience('2026-08-01T00:00:00.000Z','quiet work');
+  await task([old],quiet);
+  const recent=await experience('2026-08-02T00:00:00.000Z','shared review');
+  const ids=[];
+  for(let i=0;i<25;i++)ids.push((await task([recent],busy)).id);
+  const result=await query({from:'2026-08-01',to:'2026-08-02'});
+  assert.deepEqual(result.projects.map(p=>p.id).sort(),[busy.id,quiet.id].sort());
+  assert.deepEqual(result.projects.find(p=>p.id===busy.id).items.map(t=>t.id).sort(),ids.sort());
+  assert.equal(result.projects.find(p=>p.id===quiet.id).items[0].latest.turnId,old);
+});

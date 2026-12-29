@@ -55,3 +55,7 @@ docker compose --env-file .env.test logs --no-log-prefix memory |
 ```
 
 This read-only check verifies diary and Task linkage persisted. Do not rerun the writing acceptance against the now nonempty database. Destroy only this named disposable project after reviewing the result.
+
+## Board recovery
+
+For progress by project, use get_board (POST /notebook/board) with paired inclusive local dates or the default seven days. The server groups the entire selection without offset or more. Status-only queries include inactive work. Unscheduled requirements stay off the board. Use get_short_memo for date-ordered diary summaries.
