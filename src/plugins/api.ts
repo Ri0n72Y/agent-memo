@@ -8,7 +8,7 @@ import { createApp } from '../app.ts';
 import { createMcp } from '../mcp/server.ts';
 
 export const name='amadeus-api';
-export const inject=["amadeusConfig","amadeusDatabase","amadeusTsp","amadeusTasks","amadeusShort","amadeusCatalog","amadeusProjects","amadeusRequirements","amadeusWriter"];
+export const inject=["amadeusBoard","amadeusConfig","amadeusDatabase","amadeusTsp","amadeusTasks","amadeusShort","amadeusCatalog","amadeusProjects","amadeusRequirements","amadeusWriter"];
 
 /** @summary Publish the authenticated Hono API handler. */
 export function apply(ctx:Context) {

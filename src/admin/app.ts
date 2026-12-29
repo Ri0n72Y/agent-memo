@@ -60,35 +60,38 @@ export async function createAdminApp(port: number, auth: AdminAuth, memory?: Mem
   });
   // Vite owns the HTML and content-hashed assets; Hono reads them on request.
   // The only public paths here are authenticated SPA routes and generated assets.
-  const dist = new URL('dist/admin/',packageRoot);
-  await access(new URL('assets/',dist));
-  const readRelease=async()=>{
-    const release:unknown=JSON.parse(await readFile(new URL(clientReleaseFile,dist),'utf8'));
-    if(!isClientRelease(release)) throw new Error('Invalid completed Client release.');
-    return release;
-  };
-  await readRelease();
-  app.get('/client-plugins',async c=>c.json((await readRelease()).build));
-  for (const route of memory ? ['/', '/short', '/tsp', '/task', '/project', '/requirement', '/debug'] : ['/', '/debug']) {
-    app.get(route, async c => {
-      // HTML, import map and initial page graph come from one immutable snapshot.
-      const {html,build}=await readRelease();
-      const map=JSON.stringify({imports:build.imports});
-      // Authorize exactly this import map, not arbitrary inline scripts.
-      const hash=createHash('sha256').update(map).digest('base64');
-      c.header('Content-Security-Policy',csp.replace("script-src 'self'","script-src 'self' 'sha256-"+hash+"'"));
-      const initial=encodeURIComponent(JSON.stringify(build));
-      const page=html.replace('<head>','<head>\n<script type="importmap">'+map+'</script>')
-        .replace('<div id="root"></div>','<div id="root" data-client-build="'+initial+'"></div>');
-      return c.html(memory ? page.replace('<body>', '<body data-zone="'+encodeURIComponent(memory.zone ?? 'UTC')+'">') : page.replace('<body>', '<body data-debug-only="true">'));
-    });
+  app.get('/session',c=>c.json({zone:memory?.zone??'UTC'}));
+  if(process.env.MEMORY_HEADLESS!=='1'){
+    const dist = new URL('dist/admin/',packageRoot);
+    await access(new URL('assets/',dist));
+    const readRelease=async()=>{
+      const release:unknown=JSON.parse(await readFile(new URL(clientReleaseFile,dist),'utf8'));
+      if(!isClientRelease(release)) throw new Error('Invalid completed Client release.');
+      return release;
+    };
+    await readRelease();
+    app.get('/client-plugins',async c=>c.json((await readRelease()).build));
+    for (const route of memory ? ['/', '/short', '/tsp', '/task', '/board', '/project', '/requirement', '/debug'] : ['/', '/debug']) {
+      app.get(route, async c => {
+        // HTML, import map and initial page graph come from one immutable snapshot.
+        const {html,build}=await readRelease();
+        const map=JSON.stringify({imports:build.imports});
+        // Authorize exactly this import map, not arbitrary inline scripts.
+        const hash=createHash('sha256').update(map).digest('base64');
+        c.header('Content-Security-Policy',csp.replace("script-src 'self'","script-src 'self' 'sha256-"+hash+"'"));
+        const initial=encodeURIComponent(JSON.stringify(build));
+        const page=html.replace('<head>','<head>\n<script type="importmap">'+map+'</script>')
+          .replace('<div id="root"></div>','<div id="root" data-client-build="'+initial+'"></div>');
+        return c.html(memory ? page.replace('<body>', '<body data-zone="'+encodeURIComponent(memory.zone ?? 'UTC')+'">') : page.replace('<body>', '<body data-debug-only="true">'));
+      });
+    }
+    app.get('/assets/:name', async (c, next) => {
+      // Only hashed build products, never sourcemaps, nested paths or arbitrary files.
+      if (!assetPath.test(c.req.path)) return c.notFound();
+      await next();
+      if (c.res.ok) c.header('Cache-Control', 'private, max-age=31536000, immutable');
+    }, serveStatic({ root: fileURLToPath(dist) }));
   }
-  app.get('/assets/:name', async (c, next) => {
-    // Only hashed build products, never sourcemaps, nested paths or arbitrary files.
-    if (!assetPath.test(c.req.path)) return c.notFound();
-    await next();
-    if (c.res.ok) c.header('Cache-Control', 'private, max-age=31536000, immutable');
-  }, serveStatic({ root: fileURLToPath(dist) }));
   app.get('/logs', c => {
     const raw = c.req.query('after') ?? '0';
     const after = Number(raw);

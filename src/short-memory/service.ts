@@ -87,6 +87,11 @@ export function createShortMemory(db: Database, catalog: Catalog, serialize: Ser
     return {timezone:zone,next,days:days.map(d=>({...d,
       tasks:d.tasks.map(t=>({...t,title:byId.get(t.taskId)??null}))}))};
   }
-  return { get, setDiary, listDays };
+  async function summaries(input:GetShortMemory){
+    const dates=selectedDays(input,dateOf(Date.now())).map(d=>d.date);
+    const index=new Map((await catalog.diariesForDates(dates)).map(d=>[d.date,d.summary]));
+    return dates.map(date=>({date,summary:index.get(date)??null}));
+  }
+  return { get, setDiary, listDays, summaries };
 }
 export type ShortMemoryService = ReturnType<typeof createShortMemory>;

@@ -188,7 +188,7 @@ export function createCatalog(db: Database, revision?:()=>number) {
   }
 
   /** @summary Resolve matching Tasks once for the selected range, retaining their source IDs for day mapping. */
-  async function tasksForTurns(turnIds: string[]) {
+  async function matchingTasks(turnIds: string[]) {
     const tasks = new Map<string, TaskIndex>();
     for (const ids of batches(turnIds, 100)) {
       const rows = await db.rows('SELECT ' + taskIndexFields + ' FROM task_summary WHERE summarized CONTAINSANY $ids OR `new` CONTAINSANY $ids;', { ids });
@@ -197,7 +197,13 @@ export function createCatalog(db: Database, revision?:()=>number) {
         tasks.set(task.taskId, task);
       }
     }
-    return (await withTimeRanges([...tasks.values()])).map(task => ({
+    return [...tasks.values()];
+  }
+  async function membershipsForTurns(ids:string[]){
+    return (await matchingTasks(ids)).map(task=>({taskId:task.taskId,turnIds:taskRefs(task)}));
+  }
+  async function tasksForTurns(ids:string[]){
+    return (await withTimeRanges(await matchingTasks(ids))).map(task => ({
       taskId:task.taskId,timeRange:task.timeRange,turnIds:taskRefs(task),
     })).sort((a,b)=>a.taskId.localeCompare(b.taskId));
   }
@@ -283,6 +289,6 @@ function item(kind:Kind, row:unknown):Item {
     const projects=await db.rows('SELECT projectId, title FROM project WHERE projectId IN $ids;', {ids:[...new Set(edges.map(e=>e.targetId))]}) as {projectId:string;title:string}[];
     return edges.flatMap(e=>projects.filter(p=>p.projectId===e.targetId).map(p=>({...p,taskId:e.sourceId})));
   }
-  return { search, links:read, projectsForTasks, populatedDays, turnFilters, listTurns, listTasks, rangeOrigins, turnsByIds, diariesForDates, tasksForTurns };
+  return { search, links:read, projectsForTasks, populatedDays, turnFilters, listTurns, listTasks, rangeOrigins, turnsByIds, diariesForDates, membershipsForTurns, tasksForTurns };
 }
 export type Catalog = ReturnType<typeof createCatalog>;

@@ -20,6 +20,7 @@ declare module '@deepseek-ai/cordis' {
     amadeusProjects:ReturnType<typeof import('../database/projects.ts').createProjects>;
     amadeusRequirements:ReturnType<typeof import('../database/requirements.ts').createRequirements>;
     amadeusCatalog:Catalog;
+    amadeusBoard:ReturnType<typeof import('../plugins/board/index.ts').createBoard>;
     amadeusShort:ShortMemoryService;
     amadeusApi:HttpHandler;
     amadeusAdmin:HttpHandler;

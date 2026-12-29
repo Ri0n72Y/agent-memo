@@ -44,7 +44,7 @@ With [DSH MCP Manager](https://github.com/deepseek-ai/deepseek-harness/tree/mast
 
 Use loopback only when DSH and Memo share a network namespace. For a separate desktop, replace the URL with `https://<your-api-host>/mcp` routed to the API on port 3182. Port 3183 serves the admin console.
 
-Alternatively, add one server in DSH Settings → MCP using the same name, transport, URL and Authorization header. Configure it only once. Reload DSH, call `mcp__agent_memo__ping_local`, then run `search_notes` on that server with `{"kind":"project","query":"","offset":0}` to verify read access.
+Alternatively, add one server in DSH Settings → MCP using the same name, transport, URL and Authorization header. Configure it only once. Reload DSH, call `mcp__agent_memo__ping_local`, then run `get_board` with `{}` to verify read access.
 
 ## Runtime
 
@@ -75,3 +75,19 @@ The note panel is a React/TypeScript application in src/admin/ui, composed from 
 `pnpm check` is the safe routine command: TypeScript checking plus `pnpm test`. The test command compiles Node sources to checkout-local `dist/node` and runs only pure unit tests under `tests/unit`; it does not start a service, access a database, make network requests or write to the live release directory. `pnpm test:integration` is an opt-in component/runtime suite using temporary directories and in-process Hono/Cordis composition; it is not the business acceptance suite and is not part of routine CI.
 
 Real SurrealDB and HTTP acceptance uses `pnpm acceptance:short` followed by `pnpm acceptance:api` inside a fresh isolated Compose project selected by `docker compose --env-file .env.test` (copy `compose.test.env.example` and generate independent credentials). Production and test use the same Compose file, image build and application logic; the environment selects project, ports and credentials, and Compose supplies a separate volume. Both acceptance programs write synthetic records and require `MEMORY_ENV=test` plus the explicit `--disposable` argument. The environment marker is checked only by the acceptance CLI. The Recent notes acceptance also refuses nonempty TSP, Task or Diary tables. Never run acceptance commands against production or after importing real notes. Production verification uses authenticated read-only health and known-record reads. Verify migration, restart, offline failure and backup/restore on the target host before cutover. Passing unit tests does not establish database or business acceptance.
+
+## Board and independent Console
+
+Board owns one optional status on Task and Requirement. POST /notebook/board accepts projectId, status (array of todo, doing, done, maintenance), paired inclusive local dates from/to, and offset. Defaults to seven local dates, including today. Status alone includes inactive work. Dates plus status select active matches. Progress follows Task membership. Requirements use their linked tasks in status queries. A page holds 20 appearances. Advance offset by 20 when more is true. Previews stop at 320 characters. currentSummary is present-day context, latest is confined to the selected dates. POST /notebook/board/status takes kind, id and status (null clears). Console uses /memory instead of /notebook.
+
+The combined service remains the default. For a headless runtime build with pnpm build:host, provide the normal Host configuration and run MEMORY_HEADLESS=1 pnpm start. The authenticated admin API still listens. dist/admin can be absent. The standard combined Docker image still includes both builds. This release changes the startup graph and Compose configuration. Rebuild and restart instead of live reloading.
+
+On a separate machine build with pnpm build:admin. Copy the resulting dist/admin directory to a Node 26 machine. No Host or npm install is needed to run that directory. Forward the remote loopback admin port through a trusted local tunnel, for example SSH local forwarding of 13183 to 127.0.0.1:3183. Run this command from the copied directory.
+
+```sh
+ADMIN_UPSTREAM=http://127.0.0.1:13183 ADMIN_PORT=3184 node console.mjs
+```
+
+Use the Host launch URL privately with its origin changed to http://127.0.0.1:3184. Only connect to a trusted loopback tunnel. The Console checks its own origin and delegates authentication to the Host. Restarting the Console requires launching again.
+
+After building both targets, run SURREAL_BIN=/absolute/path/to/surreal pnpm test:board with SurrealDB 4.0.2. The suite starts a disposable in-memory database and private loopback listeners. It never connects to the configured production database.

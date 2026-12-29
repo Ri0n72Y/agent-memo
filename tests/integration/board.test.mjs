@@ -1,6 +1,6 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {createServer} from 'node:net';
@@ -84,9 +84,34 @@ test('headless provides authenticated data only, separate console serves Board w
   start(process.execPath,['dist/admin/console.mjs'],{ADMIN_UPSTREAM:admin,ADMIN_PORT:String(local)});
   const response=await ready(()=>fetch(base+'/board').catch(()=>false));
   assert.equal(response.status,401);
+  assert.equal((await fetch(base+'/board',{headers:{cookie}})).status,401);
   const login=await fetch(base+'/'+launch,{redirect:'manual'});
   const session=login.headers.get('set-cookie').split(';')[0];
   assert.match(await (await fetch(base+'/board',{headers:{cookie:session}})).text(),/data-client-build/);
-  const r=await fetch(base+'/memory/board',{method:'POST',headers:{cookie:session,Origin:base,'Content-Type':'application/json'},body:JSON.stringify(window)});
-  assert.equal((await r.json()).projects[0].title,'active');
+  const {id}=await call('/notebook/save',{kind:'requirement',title:'console fixture',content:'independent'});
+  await call('/notebook/board/status',{kind:'requirement',id,status:'maintenance'});
+  const r=await fetch(base+'/memory/board',{method:'POST',headers:{cookie:session,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({status:["maintenance"]})});
+  assert.deepEqual((await r.json()).unassigned.map(i=>i.id),[id]);
+});
+
+test('shared requirements report progress within their own project; task edits preserve status',async()=>{
+  const req=await call('/notebook/save',{kind:'requirement',title:'both',content:'shared'});
+  await call('/notebook/board/status',{kind:'requirement',id:req.id,status:'doing'});
+  for(const turn of [1,2]){
+    const {turnId}=await call('/tsp/write',{sessionId:'two-projects',turn,timestamp:'2026-12-2'+turn+'T12:00:00.000Z',summary:'step '+turn});
+    const {taskId:id}=await call('/task/set',{summary:null,summarized:[],new:[turnId]});
+    const from={kind:'task',id};
+    await call('/notebook/board/status',{...from,status:'doing'});
+    await call('/task/set',{taskId:id,summary:'changed',summarized:[turnId],new:[]});
+    assert.ok((await query({status:['doing']})).unassigned.some(i=>i.id===id));
+    await call('/notebook/board/status',{...from,status:null});
+    assert.ok(!(await query({status:['doing']})).unassigned.some(i=>i.id===id));
+    const project=await call('/notebook/save',{kind:'project',title:'P'+turn,summary:'context',content:'body'});
+    for(const to of [{kind:'project',id:project.id},{kind:'requirement',id:req.id}])await call('/notebook/link',{from,to,attach:true});
+  }
+  const {projects}=await query({...window,status:['doing']});
+  assert.deepEqual(projects.map(p=>[p.title,p.items[0].latest.summary]).sort(),[['P1','step 1'],['P2','step 2']]);
+});
+test('model-facing discovery works through both MCP transports',()=>{
+  execFileSync(process.execPath,['dist/node/src/mcp/check.js'],{env:{...process.env,AGENT_MEMO_URL:api+'/mcp',LOCAL_API_KEY:key},timeout:15000,stdio:'ignore'});
 });

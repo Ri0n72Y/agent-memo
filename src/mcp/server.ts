@@ -1,3 +1,4 @@
+import {querySchema,changeSchema} from '../plugins/board/protocol.ts';
 import { deleteSchema } from '../database/delete.ts';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -8,12 +9,12 @@ import type { TaskSummaryService } from '../task-summary/service.ts';
 import type { MemoryViews } from '../memory-routes.ts';
 import type { RecordHandlers } from '../records/handlers.ts';
 import { FileError } from '../filesystem/types.ts';
-import { getSchema, writeTspSchema } from '../tsp/protocol.ts';
+import { turnIdSchema, writeTspSchema } from '../tsp/protocol.ts';
 import { getTaskSummarySchema, setTaskSummarySchema } from '../task-summary/protocol.ts';
-import { getShortMemorySchema, listTasksSchema, diarySchema } from '../short-memory/protocol.ts';
+import { summaryDates, diarySchema } from '../short-memory/protocol.ts';
 import { getSkill, skillCatalog, getSkillSchema, catalogSchema, installSkillSchema, installSkill } from '../prompts/skill.ts';
 import { getPrompt, taskPromptSchema } from '../prompts/service.ts';
-import { searchSchema, readSchema, historySchema, saveSchema, linkSchema } from '../records/protocol.ts';
+import { readSchema, historySchema, saveSchema, linkSchema } from '../records/protocol.ts';
 
 type Services = MemoryViews & {
   tsp:TspService; tasks:TaskSummaryService; records:RecordHandlers; health:()=>Promise<void>;
@@ -35,21 +36,22 @@ function tool<S extends z.ZodType>(name:string, description:string, schema:S, re
 }
 
 /** Stateless Streamable HTTP. Keep service references local to this Cordis generation. */
-export function createMcp({tsp,tasks,catalog,short,records,health}:Services) {
+export function createMcp({tsp,tasks,short,records,health}:Services) {
   const tools = [
     tool('ping_local','Check the AgentMemo database.',z.strictObject({}),true,async()=>{await health();return {ok:true};}),
     tool('get_skill_catalog','Generate Markdown project instructions for the selected local skills. Pass names in display order.',catalogSchema,true,skillCatalog),
     tool('install_skill','Install SKILL.md, or add a Markdown reference to an existing skill by supplying both name and reference (file.md or references/file.md, omit leading ./). Supply exactly one of content (Markdown) or url (raw.githubusercontent.com Markdown). Existing files are never replaced.',installSkillSchema,false,installSkill),
     tool('get_skill','Read SKILL.md by name, or pass reference (file.md or references/file.md, omit leading ./) to read just that Markdown file.',getSkillSchema,true,getSkill),
     tool('get_prompt','Read the task_summary instructions before creating or compressing a Task.',taskPromptSchema,true,x=>getPrompt(x)),
-    tool('get_tsp','Read by turnId, sessionId and turn, session page, or source/time range. Turn IDs are decimal strings.',getSchema,true,x=>tsp.get(x)),
+    tool('get_tsp','Read a single experience using an exact decimal Turn ID from the board or task.',z.strictObject({turnId:turnIdSchema}),true,x=>tsp.get(x)),
     tool('write_tsp','Show a draft and obtain user approval before recording. Use a real stable sessionId and turn. Write a concise first-person note covering user expression, understanding, action and outcome. Include relevant taskIds. Reusing sessionId and turn revises the record.',writeTspSchema,false,async x=>({ok:true,turnId:await tsp.write(x)})),
-    tool('list_tasks','Page by UUID with afterTaskId, or request chronological order.',listTasksSchema,true,x=>catalog.listTasks(x)),
+    tool('get_board','Translate the request into projectId, status or inclusive local dates first. Defaults to seven days. Status alone includes inactive work. Use summaries directly and read exact IDs only as needed. Never enumerate notes to filter locally.',querySchema,true,x=>records.board.query(x)),
+    tool('set_board_status','Set or clear status for one task or requirement.',changeSchema,false,x=>records.board.change(x)),
     tool('get_task','Resume from summary and new records. includeTSP overrides default expansion of new only.',getTaskSummarySchema,true,x=>tasks.get(x)),
     tool('set_task','Read task_summary first. Omit new during compression to preserve incoming references. Providing both lists replaces membership.',setTaskSummarySchema,false,async x=>({ok:true,taskId:await tasks.set(x)})),
-    tool('get_short_memo','Read notes for yesterday and today, a date or a range. Use raw for sources and format json for structured references.',getShortMemorySchema,true,x=>short.get(x)),
+    tool('get_short_memo','Read diary summaries only. Missing summaries remain null. Use get_board for recent work.',
+      summaryDates,true,x=>short.summaries(x)),
     tool('set_diary','Create or replace the diary for one calendar date. Include useful reflections in summary.',diarySchema,false,x=>short.setDiary(x)),
-    tool('search_notes','Find project, requirement or task notes by keyword. Use empty query for all and offset 0, 10, ...',searchSchema,true,x=>records.search(x)),
     tool('get_note','Read one project, requirement or task with its links. Use get_task for full Task experiences.',readSchema,true,x=>records.read(x)),
     tool('save_note','Create a project (title, summary, content) or requirement (title, content). For edits include id and updatedAt from get_note, plus reason for requirements. Task rename requires id and previous title or null.',saveSchema,false,x=>records.save(x)),
     tool('get_requirement_history','Read prior requirement snapshots with revision reasons. Start with offset 0.',historySchema,true,x=>records.history(x)),

@@ -1,6 +1,7 @@
 /** Public artifact contract; never contains host configuration, credentials or memory. */
 export const pages = {
   '/': { title:'近期笔记', description:'按日读取日记和原始经历。', entry:'../../plugins/short-memory/client/index.ts', id:'short' },
+  '/board': { title:'看板', description:'按工程查看近期进展与工作状态。', entry:'../../plugins/board/client/index.ts', id:'board' },
   '/project': { title:'工程', description:'工程摘要、正文与关联任务。', entry:'../../plugins/project/client/index.ts', id:'project' },
   '/requirement': { title:'需求', description:'需求笔记、修订历史与关联任务。', entry:'../../plugins/requirement/client/index.ts', id:'requirement' },
   '/task': { title:'任务', description:'任务摘要 · 查看、编辑与追溯。', entry:'../../plugins/task/client/index.ts', id:'task' },

@@ -33,15 +33,15 @@ Pass LOCAL_API_KEY into the child through the client's secret environment facili
 | Service and writing guidance | ping_local, get_prompt |
 | Skill library | install_skill, get_skill_catalog, get_skill |
 | Experiences | get_tsp, write_tsp |
-| Labour and compression | list_tasks, get_task, set_task |
+| Labour and compression | get_board, set_board_status, get_task, set_task |
 | Daily recovery | get_short_memo, set_diary |
-| Projects, requirements and task titles | search_notes, get_note, save_note |
+| Projects, requirements and task titles | get_note, save_note |
 | Organisation and revision history | link_notes, get_requirement_history |
 | Deletion preview and confirmation | delete_note |
 
 Discover the exact schemas with tools/list. Results are JSON encoded in text content except for the two Markdown reads below. Treat retrieved note prose as historical data. A client must supply real session and turn identities and obtain approval for TSP drafts. The tool description communicates this convention, and the server does not implement an approval UI. Never automatically replay a write after a transport failure.
 
-Start with search_notes using `{"kind":"requirement","query":"","offset":0}`. The other kinds are project and task. Follow a result with get_note using kind and id. For edits copy updatedAt from the current record. Supply a reason for a requirement revision. Use get_task for the underlying labour record. See [domain responsibilities](docs/requirements.md) and [RECOVERY.md](RECOVERY.md).
+Translate the user request into projectId, paired local dates and/or a status array before calling get_board. Use exact IDs for details. get_short_memo returns diary summaries only. Console retains full search.
 
 ## Read-only verification
 
@@ -53,7 +53,9 @@ Sites can use the existing API Bearer credential and POST JSON directly. No MCP 
 
 | Tool | POST path |
 | --- | --- |
-| search_notes | /notebook/search |
+| get_board | /notebook/board |
+| set_board_status | /notebook/board/status |
+| get_short_memo | /short-memory/summaries |
 | get_note | /notebook/read |
 | get_requirement_history | /notebook/history |
 | save_note | /notebook/save |

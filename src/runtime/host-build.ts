@@ -8,6 +8,7 @@ export const hostEntries={
   project:'src/plugins/project/index.ts',
   requirement:'src/plugins/requirement/index.ts',
   catalog:'src/plugins/catalog.ts',
+  board:'src/plugins/board/index.ts',
   'short-memory':'src/plugins/short-memory/index.ts',
   api:'src/plugins/api.ts',
   admin:'src/plugins/admin.ts',

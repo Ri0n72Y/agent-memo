@@ -14,7 +14,7 @@ import { TaskDialog, TspDialog } from './detail.tsx';
 import { useMemoryStore } from './store.ts';
 import './styles.css';
 
-const memoryPages = ['/', '/project', '/requirement', '/task', '/tsp'] as const;
+const memoryPages = ['/', '/board', '/project', '/requirement', '/task', '/tsp'] as const;
 
 /** @summary Route pages and render exactly one reusable detail dialog in the shared workspace. */
 function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context['amadeusClient'] }) {
@@ -36,6 +36,7 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
       </> : <>
         <Route path="/" element={outlet('/')} />
         <Route path="/short" element={<Navigate replace to={'/' + search} />} />
+        <Route path="/board" element={outlet('/board')} />
         <Route path="/project" element={outlet('/project')} />
         <Route path="/requirement" element={outlet('/requirement')} />
         <Route path="/task" element={outlet('/task')} />

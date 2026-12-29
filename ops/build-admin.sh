@@ -6,3 +6,4 @@ pnpm exec vite build "$@"
 pnpm exec tsdown --config-loader native
 # This source entry uses only erasable TS and no Cordis ambient enums.
 node src/admin/complete-client.ts
+cp src/admin/{console.mjs,client-build.ts} dist/admin/
