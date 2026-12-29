@@ -9,7 +9,16 @@ export const name='amadeus-board';
 export const inject=['amadeusConfig','amadeusDatabase','amadeusCatalog','amadeusWriter'];
 const tables={task:'task_summary',requirement:'requirement'};
 type Entry={card?:Card;project?:string;turn?:string};
-const preview=(s:string)=>s.length>320?s.slice(0,319)+'…':s;
+function preview(text:string){
+  if(text.length<=320)return text;
+  let count=0;
+  let end=0;
+  for(const point of text){
+    if(++count>320)return text.slice(0,end)+'…';
+    if(count<320)end+=point.length;
+  }
+  return text;
+}
 
 export function createBoard(ctx:Context){
   const {amadeusDatabase:db,amadeusWriter:writer,amadeusCatalog:catalog}=ctx;

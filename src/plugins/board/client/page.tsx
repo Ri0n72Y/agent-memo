@@ -4,7 +4,7 @@ import {Picker} from '../../../admin/ui/notes.tsx';
 import {post,useRead} from '../../../admin/ui/api.ts';
 import {cardAction,Alert,Button,Card,CardHeader,CardContent,CardTitle,CardDescription,Input,Select} from '../../../admin/ui/components.tsx';
 import type {PageProps} from '../../../admin/ui/pages/shared.tsx';
-import type {Card as Item,Change,Activity,Query} from '../protocol.ts';
+import type {Card as Item,Change,Activity,Query,Board} from '../protocol.ts';
 
 const labels={todo:'待办',doing:'进行中',done:'已完成',maintenance:'长期维护'};
 const options=Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>);
@@ -28,22 +28,6 @@ export function BoardPage({store,refresh,onOpen}:PageProps){
     setError('');
     try{await store.getState().writeNote(()=>post('/memory/board/status',{kind:item.kind,id:item.id,status}));select(null)}
     catch{setError('无法确认状态是否已保存，请刷新后核对。')}
-  }
-  function activity(a:Activity){
-    return <p key={a.turnId}><Button variant="outline" onClick={()=>onOpen({type:'tsp',id:a.turnId})}>查看经历</Button> {a.summary}</p>;
-  }
-  function cards(items:Item[]){
-    return items.map(item=><Card key={item.kind+item.id} {...cardAction(()=>store.getState().openDetail({type:item.kind,id:item.id}))}>
-      <CardHeader><CardTitle>
-          {item.kind==='task'?'任务':'需求'} · {item.title||item.currentSummary?.slice(0,38)||"未命名"}
-        </CardTitle>
-        <Select aria-label={'状态 '+(item.title||"未命名")} disabled={pending} value={item.status??''}
-          onChange={e=>void change(item,(e.target.value||null) as Change['status'])}>
-          <option value="">未设置</option>{options}
-        </Select>
-      </CardHeader>
-      <CardContent>{item.currentSummary&&<p>当前摘要 · {item.currentSummary}</p>}{item.latest&&activity(item.latest)}</CardContent>
-    </Card>);
   }
   return <section>
     <form key={params.toString()} className="flex flex-wrap items-end gap-3" onSubmit={e=>{
@@ -70,12 +54,40 @@ export function BoardPage({store,refresh,onOpen}:PageProps){
     </CardContent></Card>}
     {(error||result.error)&&<Alert>{error||result.error}</Alert>}
     {result.loading&&<p>读取中…</p>}
-    {data&&<>
-      {data.projects.map(p=><section key={p.id}><h2>{p.title}</h2><CardDescription>{p.summary}</CardDescription>{cards(p.items)}</section>)}
-      {!!data.unassigned.length&&<section><h2>未归属工程</h2>{cards(data.unassigned)}</section>}
-      {!!data.independent.length&&<section><h2>独立经历</h2>{data.independent.map(activity)}</section>}
-      {!data.projects.length&&!data.unassigned.length&&!data.independent.length&&<p>没有符合条件的工作。</p>}
-
-    </>}
+    {data&&<BoardView data={data} pending={pending} onOpen={onOpen} change={change}
+      openCard={target=>store.getState().openDetail(target)}/>}
   </section>;
+}
+
+type BoardViewProps={
+  data:Board;
+  pending:boolean;
+  onOpen:PageProps['onOpen'];
+  openCard:(target:{type:Item['kind'];id:string})=>void;
+  change:(item:Item,status:Change['status'])=>Promise<void>;
+};
+
+function BoardView({data,pending,onOpen,openCard,change}:BoardViewProps){
+  function activity(a:Activity){
+    return <p key={a.turnId}><Button variant="outline" onClick={()=>onOpen({type:'tsp',id:a.turnId})}>查看经历</Button> {a.summary}</p>;
+  }
+  function cards(items:Item[]){
+    return items.map(item=><Card key={item.kind+item.id} {...cardAction(()=>openCard({type:item.kind,id:item.id}))}>
+      <CardHeader><CardTitle>
+          {item.kind==='task'?'任务':'需求'} · {item.title||(item.currentSummary && Array.from(item.currentSummary).slice(0,38).join(''))||"未命名"}
+        </CardTitle>
+        <Select aria-label={'状态 '+(item.title||"未命名")} disabled={pending} value={item.status??''}
+          onChange={e=>void change(item,(e.target.value||null) as Change['status'])}>
+          <option value="">未设置</option>{options}
+        </Select>
+      </CardHeader>
+      <CardContent>{item.currentSummary&&<p>当前摘要 · {item.currentSummary}</p>}{item.latest&&activity(item.latest)}</CardContent>
+    </Card>);
+  }
+  return <>
+    {data.projects.map(p=><section key={p.id}><h2>{p.title}</h2><CardDescription>{p.summary}</CardDescription>{cards(p.items)}</section>)}
+    {!!data.unassigned.length&&<section><h2>未归属工程</h2>{cards(data.unassigned)}</section>}
+    {!!data.independent.length&&<section><h2>独立经历</h2>{data.independent.map(activity)}</section>}
+    {!data.projects.length&&!data.unassigned.length&&!data.independent.length&&<p>没有符合条件的工作。</p>}
+  </>;
 }

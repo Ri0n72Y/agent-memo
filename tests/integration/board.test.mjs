@@ -193,3 +193,11 @@ test('progress groups every active task before returning, even across a busy pro
   assert.deepEqual(result.projects.find(p=>p.id===busy.id).items.map(t=>t.id).sort(),ids.sort());
   assert.equal(result.projects.find(p=>p.id===quiet.id).items[0].latest.turnId,old);
 });
+
+test('Board previews keep complete Unicode code points at the limit',async()=>{
+  const prefix='文'.repeat(318)+'🚀';
+  await experience('2026-10-01T02:00:00.000Z',prefix+'甲乙');
+  await experience('2026-10-01T01:00:00.000Z',prefix+'甲');
+  const {independent}=await query({from:'2026-10-01',to:'2026-10-01'});
+  assert.deepEqual(independent.map(item=>item.summary),[prefix+'…',prefix+'甲']);
+});
