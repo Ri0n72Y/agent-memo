@@ -8,6 +8,7 @@ export function recordHandlers(ctx:Context) {
   const {amadeusCatalog:catalog,amadeusTasks:tasks,amadeusProjects:projects,
     amadeusRequirements:requirements,amadeusDatabase:db}=ctx;
   return {
+    board:ctx.amadeusBoard,
     search:catalog.search,
     history:requirements.history,
     async read(target:Target) {

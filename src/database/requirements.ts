@@ -34,7 +34,7 @@ export function createRequirements(db:Database, { serialize }:Pick<WriteState,'s
       const {content} = input;
       const data = { requirementId:id, title, content, createdAt:old?.createdAt ?? now, updatedAt:now };
       if (old && old.title===title && old.content===content) return {id};
-      const sql = (old?'UPDATE':'CREATE')+' type::record("requirement",$uid) CONTENT $data RETURN NONE;';
+      const sql = (old?'UPDATE':'CREATE')+' type::record("requirement",$uid) MERGE $data RETURN NONE;';
       if (old && 'reason' in input) {
         const snapshot = { requirementId:id, title:old.title, content:old.content, reason:input.reason, revisedAt:now };
         await db.query('BEGIN TRANSACTION; CREATE requirement_revision CONTENT $snapshot RETURN NONE; '+sql+' COMMIT TRANSACTION;', {snapshot,uid:id,data});

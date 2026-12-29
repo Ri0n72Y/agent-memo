@@ -8,6 +8,10 @@ export const entrySchema = z.discriminatedUnion('type', [
 ]);
 // Calendar dates are interpreted in the configured memory time zone.
 export const daySchema = z.iso.date().refine(day => day >= '0001-01-01' && day < '9999-12-31');
+export const summaryDates=z.union([
+  z.strictObject({}),z.strictObject({date:daySchema}),
+  z.strictObject({from:daySchema,to:daySchema}).refine(q=>q.from<=q.to),
+]);
 const raw = z.boolean().optional();
 const format = z.enum(['markdown', 'json']).optional();
 export const getShortMemorySchema = z.union([

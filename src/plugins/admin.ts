@@ -5,7 +5,7 @@ import { createAdminApp } from '../admin/app.ts';
 import { createDiagnostics } from '../debug.ts';
 
 export const name='amadeus-admin';
-export const inject=["amadeusConfig","amadeusAuth","amadeusTsp","amadeusTasks","amadeusShort","amadeusCatalog","amadeusProjects","amadeusRequirements","amadeusWriter","amadeusDatabase"];
+export const inject=["amadeusBoard","amadeusConfig","amadeusAuth","amadeusTsp","amadeusTasks","amadeusShort","amadeusCatalog","amadeusProjects","amadeusRequirements","amadeusWriter","amadeusDatabase"];
 
 /** @summary Publish the independently authenticated Dashboard handler. */
 export async function apply(ctx:Context) {

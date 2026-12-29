@@ -6,7 +6,7 @@ The service lets an agent resume work after losing its conversation context. The
 
 AgentMemo stores external notes. When asked to recover from both sources, consult available Harness context and AgentMemo notes independently. Report any unavailable source.
 
-1. For a known task, call `get_task` with `fields: ["summary", "new"]`. Read the summary and the expanded uncompressed experiences. A null summary is valid. For a missing ID, page through `list_tasks` with the returned UUID cursor. Its default order is by UUID, not recent activity.
+1. Query get_board for the requested project, status or time period. Follow an exact Task ID with get_task only for missing detail. A null summary is valid.
 2. To verify a historical conclusion, request `fields: ["summarized"]` with `includeTSP: false`, then retrieve the needed source with `get_tsp({turnId})`. Alternatively inspect one session or a bounded source/time range. A Turn ID identifies a record that can be revised, not an immutable revision.
 3. For a daily view, call `get_short_memo` with `{}` to read yesterday and today in the configured zone. Today is raw by default. Explicit dates prefer diaries. Request `format: "json"` for structured references and `raw: true` for the original records. Treat `needsDiary` as informational during inspection.
 

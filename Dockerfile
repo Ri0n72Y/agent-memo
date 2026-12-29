@@ -4,7 +4,7 @@ RUN npm install --global pnpm@12.26.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY src ./src
-COPY tsconfig.json tsconfig.node.json vite.config.ts tsdown.config.ts tsdown.host.config.ts ./
+COPY tsconfig.json tsconfig.node.json vite.config.ts tsdown.config.ts tsdown.host.config.ts tsdown.console.config.ts ./
 COPY ops/build-admin.sh ./ops/build-admin.sh
 RUN pnpm build:admin && pnpm build:host
 

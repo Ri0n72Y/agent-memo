@@ -1,6 +1,6 @@
 # Task — 劳动积累与按需压缩
 
-Task 是持续劳动集合，不等于已生成的摘要。先按需读取 get_task(taskId) 或 list_tasks，理解已保存的 summary、summarized 和 new；不要求每次写入 TSP 都重新生成摘要。
+Task 是持续劳动集合，不等于已生成的摘要。先按用户要求查询 get_board，缺少细节时按 ID 读取 get_task(taskId)，理解已保存的 summary、summarized 和 new；不要求每次写入 TSP 都重新生成摘要。
 
 - 用真实 Turn ID 组织同一劳动，保留原 Task UUID；任务边界可随劳动变化，允许拆分、聚合。不同 Task 可以共享 TSP，同一 Task 的两个列表必须各自去重且互不重叠。
 - 一项劳动启动时，先用 TSP 记下它如何诞生，再建立 Task：summary:null、summarized:[]、new:[启动 TSP 的实际 ID]。劳动进行中，每次写入相关经历时由我判断归属，向 write_tsp 提供已有 Task ID（taskIds）；服务端将真实 Turn ID 追加到相应 new，不需要读取并重写 Task。无关经历不强制关联，已压缩或已关联的引用不重复追加。劳动结束时按需压缩。

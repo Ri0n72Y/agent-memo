@@ -24,6 +24,12 @@ jobs:
       - run: pnpm build:admin
       - run: pnpm build:host
       - run: node --test dist/node/tests/integration/*.test.js
+      - name: Verify Board against disposable SurrealDB 4.0.2
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/surrealdb/surrealdb/releases/download/v4.0.2/surreal-v4.0.2.linux-amd64.tgz -o "$RUNNER_TEMP/surreal.tgz"
+          echo "e68d53a556a2ab6cfdba2a91caefc9914de9d4f851af969a234ecbd380c77f8c  $RUNNER_TEMP/surreal.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/surreal.tgz" -C "$RUNNER_TEMP"
+          SURREAL_BIN="$RUNNER_TEMP/surreal" pnpm test:board
       - name: Validate production and test Compose configuration
         run: |
           docker compose --env-file compose.env.example config --format json | node -e 'const c=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const a=require("node:assert/strict"); a.equal(c.name,"agent-memo"); a.equal(c.volumes["memory-data"].name,"agent-memo_memory-data"); a.equal(c.services.memory.environment.MEMORY_ENV,"production"); a.deepEqual(c.services.memory.ports.map(p=>[String(p.published),String(p.target)]).sort(),[["3182","3182"],["3183","3183"]]);'

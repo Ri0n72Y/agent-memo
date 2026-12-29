@@ -31,7 +31,7 @@ export function createApp(tsp: TspService, tasks: TaskSummaryService, token: str
     c.header('X-Request-Id', requestId);
     const started = performance.now();
     const path = ['/health', '/mcp', '/tsp/write', '/tsp/create', '/tsp/get', '/task/set', '/task/get', '/prompt/get', '/skill/install', '/short-memory/get', '/diary/set', '/task/list',
-      '/notebook/search','/notebook/read','/notebook/history','/notebook/save','/notebook/delete','/notebook/link'].includes(c.req.path) ? c.req.path : '<unmatched>';
+      '/notebook/board','/notebook/board/status','/short-memory/summaries','/notebook/search','/notebook/read','/notebook/history','/notebook/save','/notebook/delete','/notebook/link'].includes(c.req.path) ? c.req.path : '<unmatched>';
     const fields = { requestId, method: c.req.method, path };
     log('http.request', fields);
     try {

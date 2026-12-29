@@ -1,3 +1,4 @@
+import type {Query,Change,Board} from '../../plugins/board/protocol.ts';
 import { useEffect, useState } from 'react';
 import type { Catalog } from '../../database/catalog.ts';
 import type { ShortMemoryService } from '../../short-memory/service.ts';
@@ -8,6 +9,8 @@ import type { GetShortMemory, ListTurns, ListTasks } from '../../short-memory/pr
 type Result<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
 type RecordHandlers = import('../../records/handlers.ts').RecordHandlers;
 type Routes = {
+  '/memory/board':[Query,Board];
+  '/memory/board/status':[Change,{ok:true}];
   '/memory/days': [Parameters<ShortMemoryService['listDays']>[0], Result<ShortMemoryService['listDays']> & {projects:Result<Catalog['projectsForTasks']>}];
   '/memory/delete': [Parameters<RecordHandlers['remove']>[0],Result<RecordHandlers['remove']>];
   '/memory/search': [Parameters<RecordHandlers['search']>[0], Result<RecordHandlers['search']>];

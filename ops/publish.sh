@@ -54,6 +54,7 @@ publish_artifacts() (
   fi
   if [[ "$mode" != --backend-only ]]; then
     # The single release includes HTML, import map and all page pointers.
+    atomic_copy dist/admin/console.mjs "$runtime/admin/console.mjs"
     atomic_copy dist/admin/client-release.json "$runtime/admin/client-release.json"
   fi
   printf "Published %s to %s\n" "$mode" "$runtime"
