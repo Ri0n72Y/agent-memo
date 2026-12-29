@@ -8,6 +8,8 @@ import type {Board,Card,Change,Group,Query} from './protocol.ts';
 export const name='amadeus-board';
 export const inject=['amadeusConfig','amadeusDatabase','amadeusCatalog','amadeusWriter'];
 const tables={task:'task_summary',requirement:'requirement'};
+type Entry={card?:Card;project?:string;turn?:string};
+const pageSize=20;
 const preview=(s:string)=>s.length>320?s.slice(0,319)+'…':s;
 
 export function createBoard(ctx:Context){
@@ -43,8 +45,8 @@ export function createBoard(ctx:Context){
     if(activity)conditions.push('taskId IN $active');
     if(q.status)conditions.push('status IN $states');
     const vars={active:[...latest.keys()],states:q.status??[]};
-    type Row={taskId:string;title?:string;status?:Change['status'];summary?:string};
-    const tasks=await db.rows('SELECT taskId,title,status,summary FROM task_summary WHERE '+conditions.join(' AND ')+';',vars) as Row[];
+    type Row={taskId:string;title?:string;status?:Change['status']};
+    const tasks=await db.rows('SELECT taskId,title,status FROM task_summary WHERE '+conditions.join(' AND ')+';',vars) as Row[];
     // Resolve requirement membership through existing tasks, even if their own status differs.
     const edges=await db.rows("SELECT sourceId,targetKind,targetId FROM notebook_link WHERE sourceKind='task'"+
       (activity?' AND sourceId IN $active':'')+';',vars) as {sourceId:string;targetKind:string;targetId:string}[];
@@ -65,14 +67,13 @@ export function createBoard(ctx:Context){
       }
       requirementTurns.set(e.targetId,byProject);
     }
-    const cards:Card[]=tasks.map(t=>({kind:'task',id:t.taskId,title:t.title??null,status:t.status??null,currentSummary:t.summary?preview(t.summary):null}));
+    const cards:Card[]=tasks.map(t=>({kind:'task',id:t.taskId,title:t.title??null,status:t.status??null,currentSummary:null}));
     if(q.status){
       const rows=await db.rows('SELECT requirementId,title,status FROM requirement WHERE status IN $states'+
         (activity?' AND requirementId IN $linked':'')+';',{states:q.status,linked:[...requirementTurns.keys()]}) as {requirementId:string;title:string;status:Change['status']}[];
       for(const r of rows)cards.push({kind:'requirement',id:r.requirementId,status:r.status,title:r.title,currentSummary:null});
     }
     // Page visible cards, including one appearance per linked project.
-    type Entry={card?:Card;project?:string;turn?:string};
     const entries:Entry[]=[];
     for(const card of cards){
       for(const project of projects.get(card.id)??['']){
@@ -84,7 +85,19 @@ export function createBoard(ctx:Context){
     if(!q.status&&!q.projectId)for(const turn of times.keys())if(!attached.has(turn))entries.push({turn});
     entries.sort((a,b)=>rank(a.turn)-rank(b.turn)||(a.card?.id??'').localeCompare(b.card?.id??'')||
       (a.project??'').localeCompare(b.project??''));
-    const offset=q.offset??0, page=entries.slice(offset,offset+20);
+    const offset=q.offset??0, page=entries.slice(offset,offset+pageSize);
+    return readPage(page,offset+pageSize<entries.length);
+  }
+
+  // Only fetch prose for visible records. A task may appear in multiple projects.
+  async function readPage(page:Entry[],more:boolean):Promise<Board>{
+    const taskIds=new Set(page.flatMap(e=>e.card?.kind==='task'?[e.card.id]:[]));
+    const summaries=new Map<string,string>();
+    if(taskIds.size){
+      const rows=await db.rows('SELECT taskId, summary FROM task_summary WHERE taskId IN $ids;',
+        {ids:[...taskIds]}) as {taskId:string;summary:string|null}[];
+      for(const row of rows)if(row.summary)summaries.set(row.taskId,preview(row.summary));
+    }
     const ids=new Set(page.flatMap(e=>e.project?[e.project]:[]));
     const groups=new Map<string,Group>();
     if(ids.size){
@@ -92,12 +105,13 @@ export function createBoard(ctx:Context){
       for(const r of rows)groups.set(r.projectId,{id:r.projectId,title:r.title,summary:preview(r.summary),items:[]});
     }
     const turns=await catalog.turnsByIds([...new Set(page.flatMap(e=>e.turn?[e.turn]:[]))]);
-    const result:Board={projects:[],independent:[],unassigned:[],more:offset+20<entries.length};
+    const result:Board={projects:[],independent:[],unassigned:[],more};
     for(const {card,turn,project} of page){
       const record=turns.find(t=>t.turnId===turn);
       const item=record&&{turnId:record.turnId,summary:preview(record.summary)};
       if(!card){if(item)result.independent.push(item);continue}
-      const visible=item?{...card,latest:item}:card;
+      const visible={...card,...(item?{latest:item}:{})};
+      if(card.kind==='task')visible.currentSummary=summaries.get(card.id)??null;
       if(!project){result.unassigned.push(visible);continue}
       const group=groups.get(project);
       if(!group)continue;
