@@ -34,6 +34,12 @@ export function memory(options: {
     try {
       const records = await request
       if (closed || reads.get(id) !== request) return records
+      // Only a current read can confirm a draft. Save completion invalidates earlier reads.
+      for (const draft of db.read(id).drafts) {
+        if (draft.state === 'check' && records.some(record => record.turn === draft.turn && record.summary === draft.summary)) {
+          replace(id, draft.turn)
+        }
+      }
       for (const [cachedId, value] of cache) if (value.until <= Date.now()) cache.delete(cachedId)
       cache.set(id, { records, until: Date.now() + 30000 })
       return records
@@ -139,11 +145,6 @@ export function memory(options: {
         records = await read(id, request.force === true)
       } catch {
         return { records: [], drafts: db.read(id).drafts, offline: true }
-      }
-      for (const draft of db.read(id).drafts) {
-        if (draft.state === 'check' && records.some(record => record.turn === draft.turn && record.summary === draft.summary)) {
-          replace(id, draft.turn)
-        }
       }
       const row = db.read(id)
       const current = row.digest === digestOf(records)

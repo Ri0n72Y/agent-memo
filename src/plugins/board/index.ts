@@ -33,6 +33,13 @@ export function createBoard(ctx:Context){
   }
 
   async function query(q:Query):Promise<Board>{
+    const version=writer.revision();
+    const result=await collect(q);
+    // Re-read once if a mutation completed between membership and card reads.
+    return version===writer.revision()?result:collect(q);
+  }
+
+  async function collect(q:Query):Promise<Board>{
     const activity=!!q.from||!q.status;
     const end=q.to??dayKey(Date.now(),zone);
     const origins=activity?await catalog.rangeOrigins(dayStart(q.from??shiftDay(end,-6),zone),dayStart(shiftDay(end,1),zone)):[];

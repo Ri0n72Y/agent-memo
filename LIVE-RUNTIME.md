@@ -13,10 +13,12 @@ Cordis is the substrate. The single executable `src/start.ts` loads the complete
 | auth | config | launch credentials and signing key |
 | tsp | database, writer | TSP operations |
 | task | database, writer | Task operations |
-| catalog | database | deterministic queries |
+| project, requirement | database, writer | note maintenance and links |
+| board | config, database, catalog, writer | work progress and status |
+| catalog | database, writer | deterministic queries |
 | short-memory | database, writer, catalog, config | Diary and daily recovery |
-| api | config, database, tsp, task, catalog, short-memory | authenticated API handler |
-| admin | config, auth, tsp, task, catalog, short-memory | authenticated Dashboard handler |
+| api | config, database, writer, tsp, task, project, requirement, board, catalog, short-memory | authenticated API handler |
+| admin | config, auth, database, writer, tsp, task, project, requirement, board, catalog, short-memory | authenticated Dashboard handler |
 | http | config, auth | HTTP listeners |
 | live (optional) | loader | SIGHUP publication/replacement |
 
@@ -26,7 +28,7 @@ Diagnostics uses the built-in bounded Cordis logger buffer and exporters, with s
 
 ## Why Host uses built entries
 
-The Alpha official HMR has file-watcher entry points but no public explicit reconcile transaction. DSH's enhanced HMR depends on its own app-boot/profile runtime. Instead of importing DSH or accessing private Node module caches, tsdown builds one native ESM graph for Host. The static standalone entry's content hash, including referenced chunks, is the restart boundary. All six reloadable entries share the graph so cross-plugin classes and services keep identity. Build completion publishes `dist/host/host-build.json` by rename after all chunks are written. The root Context sets baseUrl to the completed Host artifact directory before mounting Loader. Cordis traceable services resolve ctx at their caller, so the root anchor is inherited by both preflight imports and live/plugin entry calls. The native Loader owns entries by stable ID; new module paths have immutable content hashes. An unrelated edit should not change the standalone hash, but the bundler may conservatively require a restart for changes affecting a shared chunk. No hand-maintained module graph or cache eviction.
+The Alpha official HMR has file-watcher entry points but no public explicit reconcile transaction. DSH's enhanced HMR depends on its own app-boot/profile runtime. Instead of importing DSH or accessing private Node module caches, tsdown builds one native ESM graph for Host. The static standalone entry's content hash, including referenced chunks, is the restart boundary. All reloadable entries share the graph so cross-plugin classes and services keep identity. Build completion publishes `dist/host/host-build.json` by rename after all chunks are written. The root Context sets baseUrl to the completed Host artifact directory before mounting Loader. Cordis traceable services resolve ctx at their caller, so the root anchor is inherited by both preflight imports and live/plugin entry calls. The native Loader owns entries by stable ID; new module paths have immutable content hashes. An unrelated edit should not change the standalone hash, but the bundler may conservatively require a restart for changes affecting a shared chunk. No hand-maintained module graph or cache eviction.
 
 References: [Alpha Loader source](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/vendor/loader/src/config/tree.ts), [Alpha HMR source](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/vendor/hmr/src/index.ts), [DSH HMR](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/boot/hmr/src/index.ts). Use native Loader create/remove/resolve/await and fiber lifecycle rather than a second loader implementation.
 
@@ -55,7 +57,7 @@ git pull --ff-only
 bash ops/reload.sh -f compose.lan.yaml
 ```
 
-The script verifies the running container's three external mounts and package/lock/workspace/launcher hashes, typechecks, builds the selected faces locally, rejects a changed protected Host before publication, publishes the completed artifacts, then sends SIGHUP for Host updates. `--backend-only` publishes only Host and prompts; `--client-only` builds/publishes only Client and sends no signal. Watchers are local only: stop them and use `bash ops/reload.sh --client-only -f compose.lan.yaml` to build and publish a complete Client release. Never send HUP to a non-live process. For a planned incompatible release, build all faces and the image before downtime, stop only AgentMemo, run `bash ops/publish.sh`, and recreate it with the intended image; retain the database volume.
+The script verifies the running container's three external mounts and package/lock/workspace/launcher hashes (only `test` and `test:*` scripts are excluded from the package comparison), typechecks, builds the selected faces locally, rejects a changed protected Host before publication, publishes the completed artifacts, then sends SIGHUP for Host updates. `--backend-only` publishes only Host and prompts; `--client-only` builds/publishes only Client and sends no signal. Watchers are local only: stop them and use `bash ops/reload.sh --client-only -f compose.lan.yaml` to build and publish a complete Client release. Never send HUP to a non-live process. For a planned incompatible release, build all faces and the image before downtime, stop only AgentMemo, run `bash ops/publish.sh`, and recreate it with the intended image; retain the database volume.
 
 ```sh
 docker compose -p agent-memo logs --no-log-prefix --tail=80 memory |

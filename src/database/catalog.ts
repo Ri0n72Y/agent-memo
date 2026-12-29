@@ -164,7 +164,7 @@ export function createCatalog(db: Database, revision?:()=>number) {
       for (const row of rows) {
         const turn = decodeTurn(row);
         bytes += Buffer.byteLength(JSON.stringify(turn));
-        if (bytes > maxBytes) throw new FileError(413, 'Raw TSP data exceeds 4 MiB; read fewer days or page get_tsp.');
+        if (bytes > maxBytes) throw new FileError(413, 'Raw TSP data exceeds 4 MiB; read fewer days or use the Console TSP list.');
         records.push(turn);
       }
     }

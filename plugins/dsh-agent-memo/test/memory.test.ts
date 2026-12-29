@@ -142,6 +142,29 @@ test('another Host cannot recover drafts until their writer releases the directo
   claimJournal(dir)()
 })
 
+test('a read started before a save conflict cannot reconcile its draft', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'memo-conflict-'))
+  const db=journal(dir)
+  const old=Promise.withResolvers<unknown>()
+  let first=true
+  const page=(summary:string)=>({records:[{sessionId:id,turn:1,turnId:'1',summary}],nextBeforeTurn:null})
+  const service=memory({db,delay:10000,generate:async()=> 'draft',
+    post:async <T>(path:'/tsp/get'|'/tsp/create'):Promise<T>=>{
+      if(path==='/tsp/create') throw Error('conflict')
+      if(first){first=false;return await old.promise as T}
+      return page('manual revision') as T
+    }})
+  t.after(()=>{service.close();rmSync(dir,{recursive:true,force:true})})
+  await service.completed(id,1,time,'input',{provider:'test',model:'test'})
+  const pending=service.handle(id,{action:'list'})
+  await assert.rejects(service.handle(id,{...db.read(id).drafts[0],action:'save'}),/conflict/)
+  old.resolve(page('draft'))
+  await pending
+  const view=await service.handle(id,{action:'list',force:true})
+  assert.equal(view.records[0]?.summary,'manual revision')
+  assert.equal(view.drafts[0]?.state,'check')
+})
+
 test('an old empty read cannot replace the history after save', async t => {
   const dir=mkdtempSync(join(tmpdir(),'memo-read-'))
   const db=journal(dir)

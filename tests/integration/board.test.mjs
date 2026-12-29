@@ -135,6 +135,15 @@ test('headless provides authenticated data only, separate console serves Board w
   const auth=await fetch(admin+'/'+launch,{redirect:'manual'});
   const cookie=auth.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(admin+'/board',{headers:{cookie}})).status,404);
+  const edit=body=>fetch(admin+'/memory/tasks/edit',{method:'POST',headers:{cookie,Origin:admin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const turn=await experience('2026-03-12T08:00:00Z','edit fixture');
+  const {id:taskId}=await task([turn]);
+  const input={taskId,summary:'edited',summarized:[turn]};
+  const previous={title:null,summary:null,summarized:[]};
+  assert.equal((await edit(input)).status,400);
+  assert.equal((await edit({...input,new:[]})).status,400);
+  assert.equal((await edit({...input,previous})).status,200);
+  assert.equal((await edit({...input,summary:'stale',previous})).status,409);
   const local=await port(),base=origin(local);
   start(process.execPath,['dist/admin/console.mjs'],{ADMIN_UPSTREAM:admin,ADMIN_PORT:String(local)});
   const response=await ready(()=>fetch(base+'/board').catch(()=>false));
