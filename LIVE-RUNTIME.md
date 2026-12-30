@@ -48,6 +48,12 @@ docker compose -p agent-memo -f compose.yaml -f compose.lan.yaml -f compose.live
 
 Omit compose.lan.yaml when unused. Keep .env and the existing database volume. The live overlay mounts host, admin and prompts read-only from the sibling release directory (`../memory`, see compose.live.yaml) with bind.create_host_path:false. The checkout's dist and prompts are never mounted. `ops/publish.sh` copies completed outputs and the fixed prompt into that directory, retaining previous hashed assets and replacing the completed Host pointer and single Client release by rename. Direct invocation is permitted only with AgentMemo stopped; the live reload script calls the same low-level publisher after compatibility checks. It is an explicit release operation, not a build hook. Do not publish concurrently or while a build watcher is writing output. Source, node_modules and package manifests remain immutable in the image. First startup requires building and publishing as the ordinary host user; first restart creates new authorization credentials. Switching branches, installation, clean builds and tests are safe in the deployment checkout after this mount migration. For an existing checkout-mounted live container, first copy its mounted production outputs to the sibling directory and recreate only AgentMemo with the new overlay; do not change checkout files until the old mounts have been detached.
 
+## Full redeployment
+
+From a clean main checkout on the Linux server, run `pnpm redeploy` in a private terminal. This fast-forwards main from origin and uses the updated script. It requires the existing agent-memo live deployment in this checkout, with or without compose.lan.yaml, a healthy SurrealDB and flock. It builds both releases and the image before stopping memory, publishes to ../memory, recreates only memory and waits for health. The database and its volume stay in place. If publication fails after stopping memory, correct the reported problem and rerun the command.
+
+The final lines contain the launch URLs from the current application start. Open the LAN address from another trusted device. Never share the output or redirect it to shared logs. Refresh existing browser tabs after signing in.
+
 ## Routine updates
 
 After the entire checkout/edit is complete, run:
