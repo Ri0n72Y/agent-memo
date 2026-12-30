@@ -3,7 +3,7 @@ import type {} from '../../runtime/contracts.ts';
 import {batches,orderKey} from '../../database/memory.ts';
 import {FileError} from '../../filesystem/types.ts';
 import {dayKey,dayStart,shiftDay} from '../../short-memory/dates.ts';
-import type {Activity,Board,Card,Change,Group,Query} from './protocol.ts';
+import type {Activity,Board,Card,Change,Group,BoardRead,Query} from './protocol.ts';
 
 export const name='amadeus-board';
 export const inject=['amadeusConfig','amadeusDatabase','amadeusCatalog','amadeusWriter'];
@@ -32,15 +32,18 @@ export function createBoard(ctx:Context){
     });
   }
 
-  async function query(q:Query):Promise<Board>{
+  async function query(q:BoardRead):Promise<Board>{
     const version=writer.revision();
     const result=await collect(q);
     // Re-read once if a mutation completed between membership and card reads.
     return version===writer.revision()?result:collect(q);
   }
 
-  async function collect(q:Query):Promise<Board>{
-    const activity=!!q.from||!q.status;
+  async function collect(input:BoardRead):Promise<Board>{
+    const pool='pool' in input;
+    const q:Query=pool?{}:input;
+    const activity=!pool&&(!!q.from||!q.status);
+    const unscheduled='(status IS NONE OR status IS NULL)';
     const end=q.to??dayKey(Date.now(),zone);
     const origins=activity?await catalog.rangeOrigins(dayStart(q.from??shiftDay(end,-6),zone),dayStart(shiftDay(end,1),zone)):[];
     origins.sort((a,b)=>Date.parse(b.eventTime)-Date.parse(a.eventTime)||orderKey(b.turnId).localeCompare(orderKey(a.turnId)));
@@ -58,10 +61,11 @@ export function createBoard(ctx:Context){
     }
     const conditions:string[]=[];
     if(activity)conditions.push('taskId IN $active');
+    if(pool)conditions.push(unscheduled);
     if(q.status)conditions.push('status IN $states');
     const vars={active:[...latest.keys()],states:q.status??[]};
-    type Row={taskId:string;title?:string;status?:Change['status']};
-    const tasks=await db.rows('SELECT taskId,title,status FROM task_summary WHERE '+conditions.join(' AND ')+';',vars) as Row[];
+    type Row={taskId:string;firstTurn?:string;title?:string;status?:Change['status']};
+    const tasks=await db.rows('SELECT taskId,title,status,`new`[0] AS firstTurn FROM task_summary WHERE '+conditions.join(' AND ')+';',vars) as Row[];
     // Resolve requirement membership through existing tasks, even if their own status differs.
     const edges=await db.rows("SELECT sourceId,targetKind,targetId FROM notebook_link WHERE sourceKind='task'"+
       (activity?' AND sourceId IN $active':'')+';',vars) as {sourceId:string;targetKind:string;targetId:string}[];
@@ -83,10 +87,10 @@ export function createBoard(ctx:Context){
       requirementTurns.set(e.targetId,byProject);
     }
     const cards:Card[]=tasks.map(t=>({kind:'task',id:t.taskId,title:t.title??null,status:t.status??null,currentSummary:null}));
-    if(q.status){
-      const rows=await db.rows('SELECT requirementId,title,status FROM requirement WHERE status IN $states'+
-        (activity?' AND requirementId IN $linked':'')+';',{states:q.status,linked:[...requirementTurns.keys()]}) as {requirementId:string;title:string;status:Change['status']}[];
-      for(const r of rows)cards.push({kind:'requirement',id:r.requirementId,status:r.status,title:r.title,currentSummary:null});
+    if(pool||q.status){
+      const rows=await db.rows('SELECT requirementId,title,status FROM requirement WHERE '+(pool?unscheduled:'status IN $states')+
+        (activity?' AND requirementId IN $linked':'')+';',{states:q.status??[],linked:[...requirementTurns.keys()]}) as {requirementId:string;title:string;status:Change['status']}[];
+      for(const r of rows)cards.push({kind:'requirement',id:r.requirementId,status:r.status??null,title:r.title,currentSummary:null});
     }
     // Group all matching cards, including one appearance per linked project.
     const entries:Entry[]=[];
@@ -100,10 +104,13 @@ export function createBoard(ctx:Context){
     if(!q.status&&!q.projectId)for(const turn of times.keys())if(!attached.has(turn))entries.push({turn});
     entries.sort((a,b)=>rank(a.turn)-rank(b.turn)||(a.card?.id??'').localeCompare(b.card?.id??'')||
       (a.project??'').localeCompare(b.project??''));
-    return aggregate(entries);
+    // A first source identifies an untitled, uncompressed task. It is not date-scoped activity.
+    const sources=new Map<string,string>();
+    if(!activity)for(const t of tasks)if(!t.title&&t.firstTurn)sources.set(t.taskId,t.firstTurn);
+    return aggregate(entries,sources);
   }
 
-  async function aggregate(entries:Entry[]):Promise<Board>{
+  async function aggregate(entries:Entry[],sources:Map<string,string>):Promise<Board>{
     const taskIds=new Set(entries.flatMap(e=>e.card?.kind==='task'?[e.card.id]:[]));
     const summaries=new Map<string,string>();
     for(const ids of batches([...taskIds],100)){
@@ -119,6 +126,10 @@ export function createBoard(ctx:Context){
     }
     const turns=new Map<string,Activity>();
     const turnIds=new Set(entries.flatMap(e=>e.turn?[e.turn]:[]));
+    for(const id of taskIds){
+      const turn=sources.get(id);
+      if(turn&&!summaries.has(id))turnIds.add(turn);
+    }
     for(const batch of batches([...turnIds],100)){
       for(const {turnId,summary} of await catalog.turnsByIds(batch)){
         turns.set(turnId,{turnId,summary:preview(summary)});
@@ -129,7 +140,11 @@ export function createBoard(ctx:Context){
       const item=turn?turns.get(turn):undefined;
       if(!card){if(item)result.independent.push(item);continue}
       const visible={...card,...(item?{latest:item}:{})};
-      if(card.kind==='task')visible.currentSummary=summaries.get(card.id)??null;
+      if(card.kind==='task'){
+        visible.currentSummary=summaries.get(card.id)??null;
+        const source=sources.get(card.id);
+        if(source&&!visible.currentSummary)visible.sourcePreview=turns.get(source)?.summary;
+      }
       if(!project){result.unassigned.push(visible);continue}
       const group=groups.get(project);
       if(!group)continue;

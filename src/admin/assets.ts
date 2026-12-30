@@ -17,7 +17,7 @@ export async function clientAssets(dist:URL,zone?:string){
   };
   await readRelease();
   app.get('/client-plugins',async c=>c.json((await readRelease()).build));
-  for (const route of zone ? [...Object.keys(pages), '/short'] : ['/', '/debug']) {
+  for (const route of zone ? [...Object.keys(pages), '/'] : ['/', '/debug']) {
     app.get(route, async c => {
       // HTML, import map and initial page graph come from one immutable snapshot.
       const {html,build}=await readRelease();

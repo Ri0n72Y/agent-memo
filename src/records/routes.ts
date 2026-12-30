@@ -1,4 +1,4 @@
-import {querySchema,changeSchema} from '../plugins/board/protocol.ts';
+import {boardReadSchema,changeSchema} from '../plugins/board/protocol.ts';
 import { deleteSchema } from '../database/delete.ts';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
@@ -8,7 +8,7 @@ import type { RecordHandlers } from './handlers.ts';
 /** Mount behind the caller's authentication and request limits. */
 export function createRecordRoutes(notes: RecordHandlers) {
   const app = new Hono();
-  app.post('/board',zValidator('json',querySchema),async c=>c.json(await notes.board.query(c.req.valid('json'))));
+  app.post('/board',zValidator('json',boardReadSchema),async c=>c.json(await notes.board.query(c.req.valid('json'))));
   app.post('/board/status',zValidator('json',changeSchema),async c=>c.json(await notes.board.change(c.req.valid('json'))));
   app.post('/search', zValidator('json', searchSchema), async c => c.json(await notes.search(c.req.valid('json'))));
   app.post('/read', zValidator('json', readSchema), async c => c.json(await notes.read(c.req.valid('json'))));

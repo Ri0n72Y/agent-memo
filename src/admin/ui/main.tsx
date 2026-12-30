@@ -14,12 +14,12 @@ import { TaskDialog, TspDialog } from './detail.tsx';
 import { useMemoryStore } from './store.ts';
 import './styles.css';
 
-const memoryPages = ['/', '/board', '/project', '/requirement', '/task', '/tsp'] as const;
+const memoryPages = ['/board', '/short', '/project', '/requirement', '/task', '/tsp'] as const;
 
 /** @summary Route pages and render exactly one reusable detail dialog in the shared workspace. */
 function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context['amadeusClient'] }) {
   const { pathname, search } = useLocation();
-  const page: Page = debugOnly ? '/debug' : Object.hasOwn(pages, pathname) ? pathname as Page : '/';
+  const page: Page = debugOnly ? '/debug' : Object.hasOwn(pages, pathname) ? pathname as Page : '/board';
   const detail = useMemoryStore(s => s.detail);
   const refresh = useMemoryStore(s => s.refresh);
   const open = useMemoryStore(s => s.openDetail);
@@ -34,8 +34,8 @@ function MemoryApp({ debugOnly, client }: { debugOnly: boolean; client: Context[
         <Route path="/debug" element={outlet('/debug')} />
         <Route path="*" element={<Navigate replace to="/debug" />} />
       </> : <>
-        <Route path="/" element={outlet('/')} />
-        <Route path="/short" element={<Navigate replace to={'/' + search} />} />
+        <Route path="/" element={<Navigate replace to={'/board' + search} />} />
+        <Route path="/short" element={outlet('/short')} />
         <Route path="/board" element={outlet('/board')} />
         <Route path="/project" element={outlet('/project')} />
         <Route path="/requirement" element={outlet('/requirement')} />
