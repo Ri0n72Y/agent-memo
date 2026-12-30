@@ -58,4 +58,4 @@ This read-only check verifies diary and Task linkage persisted. Do not rerun the
 
 ## Board recovery
 
-For progress by project, use get_board (POST /notebook/board) with paired inclusive local dates or the default seven days. The server groups the entire selection without offset or more. Status-only queries include inactive work. Unscheduled requirements stay off the board. Use get_short_memo for date-ordered diary summaries.
+For progress by project, use get_board (POST /notebook/board) with paired inclusive local dates or the default seven days. The server groups the entire selection without offset or more. Status-only queries include inactive work. Unscheduled requirements stay off the active board. HTTP clients can send {"pool":true} alone to retrieve unscheduled tasks and requirements across all dates. The MCP get_board inputs remain unchanged. Use get_short_memo for date-ordered diary summaries.

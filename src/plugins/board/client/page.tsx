@@ -20,6 +20,11 @@ type Target=Pick<Change,'kind'|'id'>;
 const keyOf=(item:Target)=>item.kind+':'+item.id;
 const labels={task:'任务',requirement:'需求'};
 
+function matchesWork(item:Work,term:string){
+  return !term||[item.title,item.currentSummary,item.latest?.summary,item.sourcePreview,...item.projects.values()]
+    .some(s=>s?.toLowerCase().includes(term));
+}
+
 // A task shared across projects has a single status. Keep all its project names.
 function collect(board:Board,recent:Board|undefined,selected:string){
   const work=new Map<string,Work>();
@@ -45,8 +50,8 @@ function collect(board:Board,recent:Board|undefined,selected:string){
 
 export function BoardPage({store,refresh,onOpen}:PageProps){
   const [params,setParams]=useSearchParams();
-  const [showPool,togglePool]=useState(false);
-  const [poolQuery,searchPool]=useState('');
+  const poolQuery=params.get('poolQ')||'';
+  const [showPool,togglePool]=useState(!!poolQuery);
   const [message,announce]=useState('');
   const [error,fail]=useState('');
   const pending=store(s=>s.pending);
@@ -86,14 +91,10 @@ export function BoardPage({store,refresh,onOpen}:PageProps){
   }
   const projects=new Map([...(data?.projects??[]),...(backlog?.projects??[])]);
   const keyword=q.trim().toLowerCase();
-  const items=data?.items.filter(item=>
-    (!status||item.status===status)&&
-    [item.title,item.currentSummary,item.latest?.summary,item.sourcePreview,...item.projects.values()].some(s=>!keyword||s?.toLowerCase().includes(keyword))
-  )??[];
+  const items=data?.items.filter(item=>(!status||item.status===status)&&matchesWork(item,keyword))??[];
   const independent=!project&&!status?data?.independent.filter(a=>a.summary.toLowerCase().includes(keyword))??[]:[];
   const term=poolQuery.trim().toLowerCase();
-  const candidates=backlog?.items.filter(item=>!item.status&&(!term||
-    [item.title,item.currentSummary,item.latest?.summary,item.sourcePreview,...item.projects.values()].some(s=>s?.toLowerCase().includes(term))))??[];
+  const candidates=backlog?.items.filter(item=>!item.status&&matchesWork(item,term))??[];
   const filtered=!!(q||project||from||status);
   function render(item:Work){
     return <Ticket key={keyOf(item)} item={item} pending={pending} change={change}
@@ -113,7 +114,7 @@ export function BoardPage({store,refresh,onOpen}:PageProps){
         <option value="">全部状态</option>{statusOptions}
       </Select>
       <DateRangeField from={from} to={to} placeholder="全部日期" onApply={(a,b)=>filter({from:a,to:b||a})}/>
-      {filtered&&<Button variant="ghost" onClick={()=>{announce('');setParams({})}}>重置筛选</Button>}
+      {(filtered||poolQuery)&&<Button variant="ghost" onClick={()=>{announce('');setParams({})}}>重置筛选</Button>}
       <Button className="kb-add" aria-expanded={showPool} onClick={()=>togglePool(!showPool)}><Inbox size={16} aria-hidden/>未排期池</Button>
     </div>
     {from&&<p className="muted">按所选日期内的经历筛选。没有活动的工作不会显示。</p>}
@@ -135,7 +136,7 @@ export function BoardPage({store,refresh,onOpen}:PageProps){
               <Button size="sm" variant="ghost" aria-label="关闭未排期池" onClick={()=>togglePool(false)}><X size={16}/></Button>
             </header>
             <p className="muted">{project?'当前工程 · ':''}拖到任意列，统一进入待办</p>
-            <Input type="search" aria-label="搜索未排期池" placeholder="搜索任务、需求或工程…" value={poolQuery} onChange={e=>searchPool(e.target.value)}/>
+            <Input type="search" aria-label="搜索未排期池" placeholder="搜索任务、需求或工程…" value={poolQuery} onChange={e=>filter({poolQ:e.target.value})}/>
             {pool.loading?<Skeleton/>:pool.error?<Alert>{pool.error}</Alert>:!candidates.length?
               <p className="muted">{term||project?'没有匹配的未排期工作':'暂无未排期工作'}</p>:null}
             <div className="kb-list">{candidates.map(render)}</div>
